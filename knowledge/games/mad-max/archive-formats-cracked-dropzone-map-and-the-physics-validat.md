@@ -375,3 +375,93 @@ The door that remains for Shape-B work is only for things a texture cannot be: n
 
 
 **Session 5 final - P4 proves the validator is VM-side.** With the module's pool constant 1000.0 -> 500.0, the band-500 properties config (600/2000/2500) boots to the attract screen - the same band width that HANGS with the vanilla module. The invariant's lower bound IS the module pool constant, so the check lives in the .xvmc VM script, not the native exe: **the physics envelope is archive-editable and shippable** (patch the module's constant pool + the per-car properties overrides - the same in-place mechanism as the convoy/economy/AI patches). The surviving law is the absolute band RevLimiter-PeakPowerRpm with both bounds being module constants (1000 lower, ~2000 upper - the pool's ~2.0 entry); P1/P2 separately ruled out any ratio check. The handling pillar needs tuning values and feel verdicts, not a Steam verify cycle per experiment.
+
+
+## Session 7 (2026-11-28): the Havok packfile container cracked, the wallet pinned, the save's checksum found
+
+**Mad Max's animation stack is now parsable end to end** - the container layer of the
+`.ban`/`.bsk` files (Avalanche's `W\xE0\xE0W` = `0x57E0E057` wrapper) is a raw **Havok
+2013.2.0-r1 packfile**, decoded first-hand from the game's own clips:
+
+```
+0x000  64-byte header
+       [u32 magic 0x57E0E057][u32 0x10c0c010][u32 0][u32 11]
+       [4 bytes layout rules: 08 01 00 01 = 8-byte ptrs, LE, no pad reuse,
+        empty-base-class optimisation]
+       [u32 numSections][u32 contentsSectionIndex][u32 contentsOffset]
+       [u32 contentsClassNameIndex][u32 contentsVersion = 75]
+       [19-byte contents name = "hk_2013.2.0-r1"]
+0x040  3 x 64-byte section descriptors:
+       [19-byte NUL-padded tag][0xff][u32 start][u32 size][4 more u32s] + 0xff pad
+       __classnames__ = [0x100, size];  __types__ = [data_start, 0] (EMPTY);
+       __data__ = [start, size]
+0x100  __classnames__: [u32 class-hash][u8 kind=9][name NUL] entries, 0xff-terminated
+D      __data__: the whole object graph, then the FIXUP TABLE at D + size:
+       u32 (fromRel, toRel) pairs, BOTH RELATIVE TO THE DATA-SECTION START,
+       0xffffffff-terminated, then a small "finish" table repeating contentsVersion
+```
+
+Key traps that cost time: **the `__types__` section is empty** - the `hkClass` graph is
+serialised as ordinary objects inside `__data__`, which is why the fixups must cover the
+class-graph region as well as the animation data; and the fixup base is the data
+section's own start, *not* the file offset. Verified: alarm.bsk data = [0x190, 0x2e0) with
+its table at 0x2e0 + 0x190 = 0x470; eat.ban data = [0x1e0, 0x30bd0) with its table at
+0x1e0 + 0x30bd0 = 0x30c70 - and every fixup target lands on a real object
+(`0x1f8 -> "hkaAnimationContainer"`, `0x1a8 -> "Hips"`, `0x370 -> "skel012_f..."`).
+
+Object-graph conventions (so a graph can be walked without the reflection tables):
+`hkArray` = `{ptr(8) [a fixup source], size(u32), capacityAndFlags(u32 = size|0x80000000)}`;
+objects open with an 8-byte vtable placeholder (`00 00 00 00 00 00 00 80`) that is a
+*virtual* fixup, not in the local table; strings are inline NUL-terminated blobs.
+
+What that unlocks: a clip parses to the **187-bone `skel012` skeleton** (Hips, Spine,
+Neck, Head, the facial `fRightBrow...` set, hands, attachments, IK, `TargetRef`/
+`CameraRef` - names in enum order, each `hkaBone` 24 bytes, stride 0x18), the
+`hkaSplineCompressedAnimation` header (m_type=3 = HK_SPLINE_COMPRESSED_ANIMATION,
+m_duration, m_transformTracks hkArray, then the sub-arrays; the 8.4 s eat clip has 187
+bones, frame time 1/30 at +0x48, and a 186,000-byte compressed data array), and the
+`hkaAnimationBinding`. The exe corroborates: it carries `__data__`/`__types__`/
+`__classnames__` and the full hka/hkb class list.
+
+**Still open** (the next session's step): the spline bitstream itself - a 187 x 4-byte
+per-bone table, a 36-byte 0x01/0x10 mask region, a 46-entry increasing offset table,
+then the quantised pose stream. Then a byte-exact re-encode, a same-size in-place edit
+via the existing patcher, and an in-game test against one of the 111 rigs.
+
+### The save's remaining gate - the wallet is pinned in memory, and the save is checksummed
+
+- **The wallet's HUD channel is the garage screen** (a gear icon with a number; 233 ->
+  302 across a playtest). The driving HUD has NO persistent scrap counter, so screenshot
+  polling is useless and a screen recording is the right capture (gfxcapture frames are
+  sharp and continuous, and autosaves can be correlated with them).
+- In memory the wallet is a 48-byte record `[.., 2, 0, CURRENT, PREVIOUS, 0, 9999999,
+  9999999, -1, 4, ..]` - the 9999999 cap plus a double-buffered `{current, previous}`
+  pair - sitting alongside ~975 world resource-node records
+  (`[1][id][0][flags][0][cur][prev][0][cap][cap]`, values 150-650). It is the player's
+  scrap; the house record shape is what distinguishes it from the nodes.
+- **The save's re-sort is far heavier than assumed**: autosaves only 22 s apart share
+  just **54.6% of u32 slots**, and only 4 of 11,058 32-byte records are identical.
+  Positional diffing is hopeless, and **mirror-pairing is useless as a filter** because
+  the double buffer duplicates the *entire* payload - every value is trivially paired.
+- **The save is checksummed, and the game enforces it.** Patching the leading wallet
+  candidate (the mirror-paired f32 302.0 at unmasked 0x2dce3 / 0x626a3) to 5000.0, both
+  double-buffer copies, re-masked and round-trip verified, still produced
+  "Verification error. Autosave slot 1 is corrupt. Will try to restore backup."
+  Header fields (unmasked): 0x00 and 0x20 are payload-dependent (0x18 and 0x4c are
+  constant). Neither is reproduced by 17 algorithm families (crc32/crc32c/adler/fnv1a-32/
+  fnv0/fnv64-lo+hi/murmur3/one-at-a-time/djb2/sdbm/u32 sum+ xor/rotating sum) over 13
+  ranges, nor by brute-forced crc32/adler32 ranges - so it is a custom hash, and the next
+  step is to reverse the verifier via the "Verification error / is corrupt / Will try to
+  restore backup" strings in the exe rather than guessing the algorithm.
+- Practical consequence: **save edits are blocked until the checksum is solved.** The
+  memory side is done; the save side has a pinned candidate plus the value-pair diff
+  machinery (match records by hash, not by offset).
+
+**Tooling added this session** (scratch/mad-max-2015): `hkpack.py` (the packfile reader),
+`hkdesc.py` (descriptor mapping), `pin_wallet.py`/`pin_wallet2.py` (the memory wallet
+hunt), `patch_wallet.py` (find/set/verify the wallet's memory records),
+`watch_wallet.py` (polls every record every 2 s and snapshots every autosave with the
+wallet value at that moment), `wallet_save_scan.py` (save + known wallet value ->
+mirror-paired hits), `wallet_differ.py` (two saves + two known wallet values ->
+context-matched candidates), `probe_save_hash.py`/`probe_save_hash2.py` (the checksum
+probe), plus `poll_hud.py` and the ffmpeg contact-sheet pipeline.
