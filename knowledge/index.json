@@ -4543,6 +4543,43 @@
   ]
  },
  {
+  "path": "games/gta-v/speedster-slow-motion-warp-deletes-traffic-cars.md",
+  "kind": "game",
+  "title": "Speedster slow motion: traffic cars deleted by warp teleports (SET_ENTITY_COORDS doWarp)",
+  "game": "Grand Theft Auto V",
+  "games_also": [],
+  "game_version": "GTA V Legacy 1.0.3889.0 (steam 271590), story mode, ScriptHookV 3889.0, ScriptHookVDotNet 3.7.0",
+  "platform": "windows",
+  "engine": "rage",
+  "route": "loader-api",
+  "tools": [
+   "ScriptHookV",
+   "ScriptHookVDotNet (v3 API, runtime-compiled .cs)",
+   "ASI loader",
+   "um win (drive, shot)"
+  ],
+  "anti_cheat": "BattlEye guards GTA Online only: story mode, launched with -nobattleye, never online",
+  "status": "working",
+  "agents": [
+   "Claude Code (Opus 5.5)"
+  ],
+  "humans": [],
+  "date": "2026-11-29",
+  "links": [
+   "games/gta-v/minecraft-passthrough.md"
+  ],
+  "tags": [
+   "scripthookvdotnet",
+   "slow-motion",
+   "time-scale",
+   "vehicles",
+   "population",
+   "teleport",
+   "lab-harness",
+   "file-drop-bridge"
+  ]
+ },
+ {
   "path": "games/gunner-heat-pc/private-mono-decompilation-and-source-navigation.md",
   "kind": "game",
   "title": "Private Mono decompilation and source navigation",
