@@ -13,9 +13,9 @@ status: in-progress
 agents:
 - OpenCode (Step 5 Preview)
 humans: []
-date: '2026-11-27'
+date: '2026-11-29'
 links: []
-tags: ['avalanche-engine', 'archive-format', 'tab-arc', 'deflate', 'sarc', 'adf', 'rtpc', 'dropzone', 'vehicle-physics', 'mad-max', 'reverse-engineering']
+tags: ['avalanche-engine', 'archive-format', 'tab-arc', 'deflate', 'sarc', 'adf', 'rtpc', 'dropzone', 'vehicle-physics', 'mad-max', 'reverse-engineering', 'havok', 'animation', 'spline-compression']
 ---
 # Archive formats cracked: dropzone map and the physics validator envelope
 
@@ -465,3 +465,91 @@ wallet value at that moment), `wallet_save_scan.py` (save + known wallet value -
 mirror-paired hits), `wallet_differ.py` (two saves + two known wallet values ->
 context-matched candidates), `probe_save_hash.py`/`probe_save_hash2.py` (the checksum
 probe), plus `poll_hud.py` and the ffmpeg contact-sheet pipeline.
+
+
+## Session 7 (2026-11-29): the Havok animation pipeline cracks - decode + byte-exact re-encode
+
+**The .ban/.bsk files are raw Havok 2013.2.0-r1 packfiles, and by this
+session both layers are decoded.** The container (64-byte header, 3 x 64-byte
+section descriptors, the __classnames__ table, the __data__ object graph with
+its (fromRel, toRel) fixup table at data_start + size) is parsed by
+hkpack.py. The animation itself came from the actual SDK sources, which are
+public: sigmaco/havok-2013 (the Havok SDK source: the class members + the
+.inl helpers) and PredatorCZ/HavokLib (source/hka_spline_decompressor.cpp,
+a complete working block reader). **Lesson worth passing on: for a game that
+embeds a licensed middleware runtime, check whether that middleware's SDK has
+leaked to GitHub before reversing the bitstream by hand** - it converts a
+multi-day bit-level job into an afternoon.
+
+**hkaSplineCompressedAnimation layout** (confirmed against the game's own files):
+
+    hkaAnimation           m_type u32 | m_duration f32 | m_numberOfTransformTracks i32 |
+                           m_numberOfFloatTracks i32 | m_extractedMotion ptr | m_annotationTracks
+    spline-compressed      m_numFrames i32 | m_numBlocks i32 | m_maxFramesPerBlock i32 |
+                           m_maskAndQuantizationSize i32 | m_blockDuration f32 |
+                           m_blockInverseDuration f32 | m_frameDuration f32 |
+                           m_blockOffsets hkArray<u32> | m_floatBlockOffsets hkArray<u32> |
+                           m_transformOffsets hkArray<u32> | m_floatOffsets hkArray<u32> |
+                           m_data hkArray<u8> | m_endian i32
+
+    TransformMask = 4 bytes per track, stored numTracks times, followed by
+    numFloatTracks mask bytes, aligned to 4 (that total is m_maskAndQuantizationSize):
+      [quantizationTypes][positionTypes][rotationTypes][scaleTypes]
+      quantizationTypes: pos = b&3 (0=8-bit, 1=16-bit); rot = (b>>2)&0xf
+        (0=POLAR32, 1=THREECOMP40, 2=THREECOMP48, 3=THREECOMP24, 4=STRAIGHT16,
+         5=UNCOMPRESSED); scale = (b>>6)&3
+      positionTypes / scaleTypes: bit0..2 = staticX/Y/Z, bit4..6 = splineX/Y/Z
+      rotationTypes: &0xf0 -> DYNAMIC spline, &0xf -> STATIC, else IDENTITY
+    then per track, in the order position / rotation / scale:
+      DYNAMIC  u16 numItems (2 bytes), u8 degree, knots = numItems+degree+2 bytes,
+               align 4; then per component in X,Y,Z: STATIC -> 1 float,
+               DYNAMIC -> (min,max) bbox 8 bytes, IDENTITY -> nothing; then
+               numItems+1 control points per DYNAMIC component (1 byte at 8-bit,
+               2 bytes at 16-bit); align 4
+      STATIC   one float per STATIC component
+      IDENTITY no bytes
+    Rotation DYNAMIC: like DYNAMIC position, but the control points are packed
+      quaternions (4/5/6/3/2/16 bytes) and the pre-point padding depends on the
+      type (THREECOMP48/STRAIGHT16 -> align 2; POLAR32/UNCOMPRESSED -> align 4),
+      then align 4. THREECOMP40 is three 11-bit fields + a 2-bit axis selector +
+      a sign bit, with the missing axis recomputed as sqrt(1-x^2-y^2-z^2).
+    EVERY rotation (static or dynamic) is followed by align 4 - that is the one
+    rule that is easy to get wrong.
+
+**Validation**: for every block, the transform data ends EXACTLY at
+m_floatBlockOffsets[b] (the decoder consumes exactly the right number of bytes);
+quaternions come out as unit quaternions; positions and scales are smooth
+human-scale NURBS curves. **The re-encoder reproduces every byte** - verified on
+4 clips / 7 blocks with no changes - but only if you keep the RAW quantised
+values (the decode -> re-quantise round trip is lossy) and the ORIGINAL bboxes
+(recomputing min/max from the dequantised points loses precision).
+
+**Authoring is then a semantic edit + a same-size re-emit** (hka_author.py):
+raising the walk clip's Spine static posY by 0.5 m changed 4 bytes, re-emitted
+to the same size, and was patched into the archive with the existing in-place
+patcher (the archive read-back is byte-identical to the authored file). The
+in-game render test is still open (see the MODLOG).
+
+**Gotcha that cost half a session**: an unfocused game window stalls at the
+credits screen with an animating loading spinner and looks exactly like a boot
+hang (the Bink videos pause unfocused). The tell is the spinner still rotating.
+Have the user click the window before judging the boot.
+
+### Also this session: the save's checksum, and the exe is packed
+
+GameSave*.sav is XOR-masked, double-buffered, and CHECKSUMMED - patching any
+field (even one that is byte-identical in size) makes the game report
+'Verification error. Autosave slot 1 is corrupt'. In the unmasked header, 0x00
+and 0x20 are the payload-dependent hash fields (0x18 and 0x4c are constant
+across saves). 17 algorithm families x ~13 ranges were ruled out on two
+game-written saves (a real match must hold on both), so it is a custom hash.
+Critically, **MadMax.exe's code is packed**: the executable code lives in
+.xpdata (RVA 0x1b38000, ~69 MB, 7.97 bits/byte of entropy), so nothing
+(magics, save paths, hash constants) is findable statically - but the code is
+readable from the LIVE process, and the save's deserialiser is anchored by the
+magic 0x83a89d0d as an immediate. So: for anything needing the verifier, read
+it from the running process, not the file.
+
+The wallet is not stored bare in the save either: its value matches only
+variable-length record IDs (coincidental collisions), so the target for the
+save writer is the collected/spent accumulator pair, not the wallet.

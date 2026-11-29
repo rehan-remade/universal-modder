@@ -3110,7 +3110,7 @@
    "OpenCode (Step 5 Preview)"
   ],
   "humans": [],
-  "date": "2026-11-27",
+  "date": "2026-11-29",
   "links": [],
   "tags": [
    "avalanche-engine",
@@ -3123,7 +3123,10 @@
    "dropzone",
    "vehicle-physics",
    "mad-max",
-   "reverse-engineering"
+   "reverse-engineering",
+   "havok",
+   "animation",
+   "spline-compression"
   ]
  },
  {
