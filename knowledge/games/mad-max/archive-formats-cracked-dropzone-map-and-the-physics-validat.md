@@ -641,4 +641,83 @@ lands in the header are the next things to read.
 The five-pillar shipping build (gating StructureLevel -1 + VisualRange 600,
 economy scrap x2, convoy x0.5 on all 149/67/21 copies, AI pillars 2+3, handling
 gear x1.15 + rev band 2000) was verified intact throughout; the animation edit
-was reverted after the render test. No Steam verify was needed this session.
+was reverted after the render test. No Steam verify was needed this session.---
+
+## Session 9: the save writer's file architecture (the autosave is the verified file)
+
+**The session-8 "no checksum" conclusion was wrong for a structural reason: the
+edits had been applied to the wrong FILE.** The save folder holds two kinds of
+file:
+
+- the ROOT `.sav` files are the MANUAL save slots (the ones LOAD GAME lists) -
+  the game does not verify them at boot, so any edit installs silently;
+- the files in `Backup Saves\` are the AUTOSAVES - verified at boot
+  ("Verifying save files" -> "Verification error. Autosave slot 1 is corrupt.
+  Will try to restore backup."), and **RESUME GAME loads the autosave**.
+
+Boot-verified behaviour of the autosave (one launch + screenshot per test):
+a flipped bit in a zero run inside the unparsed middle region (~0x113c7-0x2dcdb)
+is ACCEPTED; a flipped bit of the header's 0x00, a node-table record amount
+change, a node record's zero field change, and the wallet/accumulator property
+edits are all REJECTED. So 0x00 is a hash the game recomputes over the bytes the
+parse consumes (a fold over the serialised object graph, as session 8 deduced),
+not a byte-level checksum - and the middle region is inert because the parse
+skips it.
+
+**The wallet's storage is fully decoded** (in every payload copy): a
+(hash -> f32) property table where hash 0x7f7d614c = the wallet, 0x7ea839ed =
+scrap collected (positive), 0x9ece8bc5 = scrap spent (stored negative), with
+wallet = collected + spent; the wallet also appears in the resource record stream
+as an f32 at 0x2dce3 / 0x626a3 (the double-buffer mirror), so all copies per file
+must move together. Tools: `s9_setwallet.py` (show/set by hash).
+
+## Session 10: the name hash is CRACKED - Jenkins lookup3 `hashlittle`
+
+**The name hash (uncracked since the recon session: no fnv/djb2/sdbm/oaat/
+murmur3/crc32/xxhash/sfh match, no prime constants in the exe) is Bob Jenkins'
+`lookup3` `hashlittle` with initval 0.** Verified 111/111 against live runtime
+values, and it reproduces the ADF root type hashes exactly
+(`hashlittle("ccenemy") = 0xb3153ba2`, `resource_table = 0x228f9895`,
+`GatingProfileCollection = 0x1b86d1cc`) - which also corrects session 5's
+name attribution (the ccenemy root hash is the hash of the *module name*
+"ccenemy", not of "CarCombatEnemyDesc").
+
+How it was found (a repeatable technique for any packed Avalanche-family exe):
+
+1. the engine resolves names to ids through a strlen wrapper at
+   0x142fbd230 which tail-jumps to the real hasher at 0x142fbc960 - readable
+   only from the live process (the exe's `.xpdata` is packed);
+2. that function is textbook lookup3: init `a=b=c=0xdeadbeef+len+rot` (rot=0;
+   0xdeadbeef = -0x21524111 mod 2^32), 12-byte blocks with mix(a,b,c) using
+   rotations 4/6/8/16/19/4, the length switch for the tail, and final(a,b,c)
+   with rotations 14/11/25/16/4/14/24; returns c;
+3. the code resolves each name once and caches the id in a global, so
+   harvesting every `lea rcx,[rip+X]; call 0x142fbd230` site from the save
+   cluster (1,182 sites) and then READING those globals in the live process
+   yields 952 (name -> id) pairs - 111 distinct names - a ground-truth set that
+   the family sweep fails on and the function read resolves immediately.
+
+A reusable Python implementation is `s10_lookup3.py` (`hashlittle(s)`); the live
+harvest tooling is `s10_nameids.py` + `s10_live.py ids` (dump any VA / read the
+cached globals), and `s10_findver.py` is a whole-image rip-relative xref scan
+for a target RVA (it located the save verifier in about a minute).
+
+**Consequences already usable:** the save's property table is a run of
+`[u32 hash][f32 value]` records (163 in the autosave) whose hashes are name
+hashes of dotted paths - two of the 163 resolve against the exe's strings
+(`0x80cd694a = "Character.NumDefeated.IsPlayer.1"`, `0xfb2f5da0 =
+"perimeter_handler_segment_name"`), which pins the naming convention and makes
+naming the remaining ~161 (the wallet included) a vocabulary exercise. The
+archive `.tab` name hashes are a SECOND, still-uncracked family (0/4000 for
+hashlittle across 6 name forms x 9 initvals) - the engine carries two.
+
+**Negative (kept for the next session):** the header's 0x00 is not hashlittle
+over any file range tried (whole / payload1 / zone / payload2 / section-B /
+from-0x10 / from-0x164 / parsed-regions, masked and unmasked, initvals
+0/magic/0xdeadbeef/0x83a89d0d/1/0xffffffff, screened on 5-13 game-written saves).
+The verifier's dialogs are now located in one cluster (the
+`systemmessagedialog_enumerate_autosave_corrupt` name at RVA 0x130c1b8 is
+referenced at 0x14242118d inside the dialog function 0x142421110, dispatched by
+the jump-table event handler at 0x142422255; the save filename builder is
+0x1420a30e0, called from the save-manager cluster 0x1420e759a-0x1420e8300), so
+the check that calls the dispatcher is the next read.
