@@ -553,3 +553,92 @@ it from the running process, not the file.
 The wallet is not stored bare in the save either: its value matches only
 variable-length record IDs (coincidental collisions), so the target for the
 save writer is the collected/spent accumulator pair, not the wallet.
+
+## Session 8 (2026-11-30): the animation pipeline CLOSES (in-game render test PASSED), and the save checksum's real shape
+
+**The animation authoring pipeline is proven end to end, in the real game.** The
+session-7 gap (decode + byte-exact re-encode + authoring were proven; only the
+render test was open) is closed: the walk clip's Spine (track 3) static posY
+0.0943 -> 0.5943 (+0.5 m) - a 4-byte float edit - was re-applied with the
+existing in-place archive patcher, the game booted clean, and the player resumed
+and walked: **the verdict was "Torso is visibly stretched" - Max's torso sits
+~0.5 m above the hips.** So the full chain works: author a semantic edit ->
+re-emit byte-identically at the same size -> carry it into the archive with the
+patcher -> render in game. The lesson that made this cheap: the bitstream came
+from the middleware's own leaked SDK sources (sigmaco/havok-2013 +
+PredatorCZ/HavokLib's hka_spline_decompressor.cpp) rather than hand-reversing -
+for any game embedding licensed middleware, check GitHub for the SDK before
+reversing. An FBX/BVH front-end over the existing decoder is now self-directed
+work, and the DLC's animation gate can be marked PASSED.
+
+### The save checksum: what the live-process hunt established
+
+The exe's code is packed (.xpdata, ~69 MB, 7.97 bits/byte) so the verifier is
+only readable from the running process. Session 8 built the scan harness and
+mapped the load path; the results:
+
+**Live-process toolbox** (all scratch/): a memory scanner (VirtualQueryEx /
+ReadProcessMemory over the live image) with four modes - immediate sweeps,
+unaligned-safe rip-relative xrefs to a target RVA, call rel32 to a target, and
+region dumps; plus capstone disassembly and two loop-body hunts. **Gotcha worth
+the space: the PROCESSENTRY32 struct's th32DefaultHeapID is POINTER-sized** -
+declaring it a DWORD misaligns every later field and Process32First silently
+fails, so "no processes" reads as "game not running" (cost half an hour).
+
+**Image layout (live, base 0x140000000):** the unpacked code sits at
+0x141b38000 (24.5 MB, RWX) + 0x1432c4000 (44.8 MB, WC); data strings are mapped
+at their file RVAs. The save's section magic 0x83a89d0d occurs EXACTLY ONCE in
+the whole image (the deserialiser's `mov edx, imm32`), and the file magic
+0x33116f7f and the header's constant fields occur NOWHERE as immediates -
+consistent with a hash+compare verifier that carries no constants.
+
+**The load path, mapped:** wrapper 0x141fa6470 builds the deserialiser's input
+(0x142fa94c0) and calls the deserialiser (0x1420741e0). The deserialiser is a
+pure field parser - bit-offset reads (sub/sar 3) over three buffer pointer pairs
+at [ctx+0x40/0x48], [ctx+0x68/0x70], [ctx+0x88/0x90], per-field reads via the
+dispatcher 0x142406170 -> 0x1430394e0, no checksum inside it. The save-path
+strings have only 3 xrefs, all log wrappers (the message function has 369
+callers - it is the engine's log, not a UI path). A hash at 0x142fa94c0
+(h=(h+b)<<4 over ONE byte, XOR a global) is a build-id smoke test, not the save
+checksum.
+
+**Ruled out from the data side (now on SEVEN game-written saves - the pristine
+Dec-2025 save plus the 6 archived session saves, ordered by mtime):**
+- crc32/crc32c/adler32 over a fine (start,end) grid, masked and unmasked;
+- 17 custom families (fnv1a/fnv1/djb2/djb2x/sdbm/one-at-a-time/bsd/sum/xor/
+  rolsum/shift4/wsum/wsum16/fletcher32/murmur3/xxh32/lookup2) x ~20 ranges
+  (header / payload1 / payload1+2 / whole file, masked + unmasked, hash fields
+  zeroed);
+- **crc16 with EVERY polynomial** - numpy-vectorised so all 65536 polys x 2
+  inits x msb/lsb advance together - over the header, the zeroed-header and
+  payload1, against both halves of 0x00 and 0x20 on all 7 saves: zero consistent
+  hits (a 16-bit brute force that runs in minutes - reusable);
+- adler32 with modulus 2^16 (swapped halves too), fletcher16, 16-bit sums, and
+  seeded crc32/adler/fnv (seed from each other header field) over payload1.
+
+**Header structure decoded across the 7 saves:** 0x18 is constant per character;
+0x4c = (save-sequence counter << 24) | 0x0b07ea (0x1a0b -> 0x1b0b -> 0x1c0b in
+chronological order); 0x20 = a slowly-incrementing HIGH half (a save counter:
+0x6b08 -> 0x6b0d) + a payload-tracking LOW half; 0x00 is fully random per save.
+
+**The conclusion that redirects the next session: the save's hash is NOT a
+separate pass over the payload bytes.** Two whole-image loop hunts (18 chunks
+over all 69 MB: 20,797 scalar loop candidates; 364 SSE mixing loops) found no
+streaming byte hash and no psadbw anywhere - only the engine's hash-TABLE
+probes (imul by a magic division constant + a stored hash tag compare - the
+uncracked name-hash family), the MSVC rand() LCG (imul eax,eax,0x343fd; add
+eax,0x269ec3) feeding float noise, bit-array and field-packers. So the checksum
+is accumulated DURING the serialisation of the save - each field written folds
+into a running accumulator and the header stores the final value. That also
+explains why patching one payload byte fails verification (the graph walk's
+input differs) and why the wallet is "derived" in the file. The verifier
+therefore lives on the serialise/deserialise path: the per-field dispatcher
+0x142406170 -> 0x1430394e0 and a register that survives across field reads and
+lands in the header are the next things to read.
+
+### Also this session: the archive-side state
+
+The five-pillar shipping build (gating StructureLevel -1 + VisualRange 600,
+economy scrap x2, convoy x0.5 on all 149/67/21 copies, AI pillars 2+3, handling
+gear x1.15 + rev band 2000) was verified intact throughout; the animation edit
+was reverted after the render test. No Steam verify was needed this session.
