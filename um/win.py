@@ -175,8 +175,20 @@ def encoder() -> str:
 # --------------------------------------------------------------------------- processes
 
 
+def _ps_quote(v: str) -> str:
+    """A value as a PowerShell single-quoted string literal.
+
+    PowerShell has no backslash escapes inside single quotes: the only
+    special character is the quote itself, escaped by doubling it
+    (``'Tom Clancy''s'``). Without this, an apostrophe in a process name
+    breaks the quoting and an adversarial value breaks out of the string
+    entirely (issue #534, sub-item 3).
+    """
+    return "'" + v.replace("'", "''") + "'"
+
+
 def processes(name: str | None = None) -> list[dict]:
-    flt = f"-Name '{name}*'" if name else ""
+    flt = f"-Name {_ps_quote(name + '*')}" if name else ""
     out = powershell(f"Get-Process {flt} -ErrorAction SilentlyContinue | Where-Object {{ $_.MainWindowHandle -ne 0 }} | "
                      "Select-Object Id,ProcessName,MainWindowTitle,@{n='Hwnd';e={[int64]$_.MainWindowHandle}} | ConvertTo-Json -Compress")
     if not out.strip():
@@ -187,7 +199,7 @@ def processes(name: str | None = None) -> list[dict]:
 
 def pid_of(name: str) -> int | None:
     n = name[:-4] if name.lower().endswith(".exe") else name
-    out = powershell(f"(Get-Process -Name '{n}' -ErrorAction SilentlyContinue | Select-Object -First 1).Id").strip()
+    out = powershell(f"(Get-Process -Name {_ps_quote(n)} -ErrorAction SilentlyContinue | Select-Object -First 1).Id").strip()
     return int(out) if out.isdigit() else None
 
 
