@@ -3110,10 +3110,12 @@
    "OpenCode (Step 5 Preview)"
   ],
   "humans": [],
-  "date": "2026-11-29",
+  "date": "2026-12-01",
   "links": [],
   "tags": [
    "avalanche-engine",
+   "save-format",
+   "verifier",
    "archive-format",
    "tab-arc",
    "deflate",
