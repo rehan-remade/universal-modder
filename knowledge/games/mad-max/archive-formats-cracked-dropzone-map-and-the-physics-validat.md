@@ -13,9 +13,9 @@ status: in-progress
 agents:
 - OpenCode (Step 5 Preview)
 humans: []
-date: '2026-11-29'
+date: '2026-11-30'
 links: []
-tags: ['avalanche-engine', 'archive-format', 'tab-arc', 'deflate', 'sarc', 'adf', 'rtpc', 'dropzone', 'vehicle-physics', 'mad-max', 'reverse-engineering', 'havok', 'animation', 'spline-compression']
+tags: ['avalanche-engine', 'save-format', 'verifier', 'archive-format', 'tab-arc', 'deflate', 'sarc', 'adf', 'rtpc', 'dropzone', 'vehicle-physics', 'mad-max', 'reverse-engineering', 'havok', 'animation', 'spline-compression']
 ---
 # Archive formats cracked: dropzone map and the physics validator envelope
 
@@ -721,3 +721,153 @@ referenced at 0x14242118d inside the dialog function 0x142421110, dispatched by
 the jump-table event handler at 0x142422255; the save filename builder is
 0x1420a30e0, called from the save-manager cluster 0x1420e759a-0x1420e8300), so
 the check that calls the dispatcher is the next read.
+
+## Sessions 11-14: the save verifier traced end to end, the fold is over the parsed graph, Route A closed
+
+**The autosave's header 0x00 (h00) is a hash the game recomputes from the parsed
+state. Sessions 11-14 traced the whole load/verify path function by function
+from the live process (the exe's code is packed, so every address below was read
+at runtime; base 0x140000000), and proved the fold is NOT over file bytes.**
+
+**The verifier chain (session 11, complete):**
+
+- Boot check: the corrupt dialog function 0x142421110 (`autosave_corrupt`) is
+  EVENT 2 of the dispatcher 0x142422260 `(ecx=event_id, edx=arg) -> bool`, which
+  indexes a RIP-relative offset table at RVA 0x7A57BC (11 entries, event 2 ->
+  the case at 0x1424222aa). The dispatcher's only real caller is 0x14222c4a0
+  ("request dialog", state at [this+0x28]), called from the save-manager state
+  machine 0x1420e79e0 (jump table at RVA 0x4d23B0, states 0..0x18); the corrupt
+  event comes from state 5, entered by SetState(5) at 0x1420e3c98 inside the
+  verify-slot function 0x1420e3b30 when the slot's flag byte
+  `[mgr + slot*0xf0 + 0x129]` has bits 0+1 set AND the slot's version
+  (`[mgr + slot*0xf0 + 0xe4]`) <= 0x3a (version > 0x3a + [mgr+0x1d] -> the
+  wrong-version dialog instead). LOAD GAME lists only the three autosaves, so the
+  manual root slots are a dead bypass (tested).
+- The verify-slot function calls the file object's vtable slot +0x50:
+  `verify(this=&mgr->f_d28, ctx=&mgr->f_c38, buf=[mgr+0xcb8], size=[mgr+0xcc0])`.
+  The file object's vtable (0x14129f510) was found by scanning the image for the
+  stored function pointer 0x141fb2820 (it has no direct callers, so it must be a
+  vtable slot); slot +0x50 = 0x141fb2820 = listener notify (0x141f594e0, a loop
+  over [this+0x241670] entries) + tail-call to the input builder 0x141fa6470.
+- The load path itself: 0x141fa6470 (listener notify, an 11-byte anti-tamper
+  self-check over a static range at 0x142fa94c0 - a DECOY, not the save hash - a
+  trace) -> the DESERIALISER 0x1420741e0 -> per-section field loops via the
+  field dispatcher 0x142406170 -> finish 0x14318c840 -> buffer management
+  0x1424248c0 (returns a size/status). The deserialiser reads a "cache" at
+  [ctx+0x390] ([[cache]] dword read back as a field), computes (end-start)/8
+  over the THREE pointer-pair arrays ([ctx+0x40/0x48], [+0x68/0x70], [+0x88/0x90]
+  = the three sections), calls the section reader 0x142405fe0, then ~7 header
+  field reads + per-section loops.
+- **Every field-read helper is cursor-only**: 0x142405fe0/0x142406170/
+  0x142406040/0x1424060d0/0x142424830/0x1424248c0/0x141b802f0 (the string
+  append) all do ensure-capacity (0x1423fb3a0: `cursor + n <= end` else a
+  0x4000-aligned grow via 0x141b6d170 + memcpy + free 0x141b6d1d0) + memcpy
+  (0x1430394e0, a `jmp [rip+...]` thunk whose slot resolves into MSVCR100.dll
+  CRT memcpy) + a cursor write. **NO accumulator anywhere in the read path.**
+- The WRITER side is mapped the same way: the save entry 0x1420b4b40 ->
+  0x1420a17f0 (argument pack) -> the impl 0x142fdf5c0 (state dispatcher ->
+  0x142fdf4c0 / 0x142fd7a40) -> the save-writer class: constructor 0x1420b4eb0
+  (stores a MESSAGE TABLE at [obj+0], VA 0x1412bc320, holding type-hash
+  0x19930522 entries + plaintext error strings - a diagnostic set, not a
+  vtable), section writer 0x1420b5ac0 (writes the `[0][58][counter]` section
+  entry into [obj+0xcf0], then drives the builder at [obj+0xd28] in a loop
+  `while (state == 2) state = builder->vtable[0x58](&builder, &msgargs, buffer,
+  size)`). The builder (ctor 0x142261e00, vtable 0x1412e0c48) slot +0x58 =
+  0x142257cf0 -> 0x142257ba0 is an APPEND STATE MACHINE (strlen the argument,
+  append to an internal string via 0x141b802f0, state 2 = continue) - i.e. the
+  payload is assembled by a std::string-like builder, section by section, and
+  the payload bytes ARE the string's bytes. No hash loop in the builder or the
+  section writer either. A whole-live-image scan for callers of the lookup3
+  hasher (0x142fbc960) found ZERO direct callers - so h00 is not lookup3.
+- The file magic 0x33116f7f appears NOWHERE in the live image (0 byte hits, 0
+  `mov r32, imm32` immediates, 0 obfuscated `mov+lea` pairs across all 95 MB)
+  while the SECTION magic 0x83a89d0d exists exactly once (the deserialiser's
+  `mov edx` at 0x14207422c). The header is therefore DERIVED from a loaded
+  header, not built from constants - which explains the per-character constants
+  (0x18, 0x3c), the generation counter in 0x20's high half and the save counter
+  in 0x4c.
+
+**The container layout (measured exactly):**
+`0x000` 0x120 header (0xf0 = `[0x13][zone_off][58][58]`; 0x100 =
+`[0x83a89d0d][0][0x7990]`) | `0x120` payload1 | `zone_off` the zone (256 B) |
+`zone_off+0x100` the mirrored 0x100/0xf0 blocks (32 B) | payload2 (a
+BYTE-IDENTICAL copy of payload1, then a 544-B tail repeating the zone) | EOF.
+The double buffer is total - every edit must be applied to both copies.
+
+**The zone is NOT content hashes - it is FLOATS (session 12 corrected session
+10).** Each entry `16 44 | id u16 | 00 00 | cnt u32 | val u32`, some followed by
+`sub-id u32 | sub-cnt u32 | f32`: ids 0x0f (4, 0), 0x10 (2) + sub f32 = the
+session tick counter, 0x13 (2) + f32 = a per-save-family constant (~600.03),
+0x16 (2) + f32 (~600.01), 0x19 (2) + f32 (~600.03), 0x1c (2, 0x1d), 0x1e (4, 0),
+0x1f (2) + f32 = the companion counter, then a mirror of the header's 0xf0
+block. The two varying counters tick by IDENTICAL deltas (+7.17/+7.40; +7.399887
+for both in one pair) - playtime-like clocks - and the three ~600.0 values are
+version/size stamps, constant per save family. Every hashlittle fit aimed at the
+zone's two changing u32s was aiming at float bits.
+
+**The empirical pairs (sessions 12-13):**
+
+- Pair 1 (one 13-scrap pickup): property-table delta = ONE inserted record
+  `[hash 0x305d10a7 = 13.0]` + two value changes (collected 1676->1689, wallet
+  857->870); sizeA -976, sizeB +16, sizeC +89; h00 b8535c75 -> 529e02f8.
+- Null-delta control (resume the same state, no gameplay change): **h00 STILL
+  moves** (c6e51ff4 -> c46819ff). Complete diff = 16 clusters: h00, h20's low
+  half, h50 (0x1e13 -> 0x3013), the two zone float counters, the global
+  per-record value, and 4 single bytes in the inert middle - everything else
+  byte-identical (the whole property table included).
+- **The save IS deterministic**: two pause-menu saves 90 s apart with no state
+  change produced BYTE-IDENTICAL files (h00 b48009aa both). So h00 is a pure
+  function of the game state; the null-delta pair moved because it spanned a
+  RESUME (the reload re-stamps the world).
+- **A global value is embedded in EVERY node record** (at +4 of each 24-byte
+  record): a per-LOAD stamp, generated at load time and written into every node
+  record at save time (after3 141 -> save1 40 on resume; 40 -> 40 between two
+  saves in one session; values seen: 1460, 573, 2247, 141, 40). The node records
+  are consumed by the parse, so the stamp is covered by the hash.
+- **Decisive test - the wallet IS hash-protected**: a clean same-size edit
+  (wallet 870 -> 5000 in all 6 cached copies + collected 1689 -> 5819, h00 left
+  stale) boots to "Verification error. Autosave slot 1 is corrupt. Will try to
+  restore backup." - and the game DELETES the corrupt autosave (no backup
+  restored, despite the message).
+
+**The engine object is live-mapped** (the deserialiser's "ctx" fields belong to
+it): the global at 0x1417F5F30 -> the engine (session-stable heap 0x8ed710e0),
+vtable at 0x1412af388 (5 methods: 0x142086940 a dtor wrapper,
+0x14207d4c0/0x142048780/0x14207d4d0/0x1420293e0), three section buffer pointer
+pairs at +0x40/+0x68/+0x88, an IDENTITY at +0x350 (0xba82e07e, flips per resume:
+b7bf3833 -> ba82e07e), a cached dword at +0x384 (0x63479cd6, stable across
+loads), a cache object at +0x390 whose [[cache]] dword is read back as a
+deserialiser field (a memoisation keyed on the identity).
+
+**Route A (hash the live parsed buffers) is CLOSED (session 14):** a 25 ms poll
+through a full resume shows the engine's three array pairs stay at 431 / 39 / 164
+entries (3,448 / 312 / 1,312 B) the whole time and are rebuilt to the same sizes
+on each resume - they are the FIELD REGISTRY (field definitions), not data
+buffers; the deserialiser's data comes from the ctx, so hashing the engine's
+buffers matches nothing (verified against h00=b48009aa). The raw autosave buffer
+IS locatable (a heap scan for the file's own bytes finds exactly one copy at VA
+0x19900da6, immediately preceded by the filename structure "...eSave01." - the
+file object's read buffer), but the manager/ctx object is NOT findable by
+signature (the +0xd18/+0xd30 self-pointer pattern matches a VEHICLE object; the
+size==431616 field has 8 candidates, none the manager; a heap-wide scan for the
+buffer pointer 0x19900da6 finds ZERO hits, and pointers into the buffer's zone
+are only unrelated structures) - the parsed-section buffers are transient.
+
+**The surviving model (every byte-level hypothesis is exhausted):**
+h00 = a fold over the CANONICAL RE-SERIALISATION of the parsed object graph -
+the parse consumes the header, the zone, the node records, the property table
+([hash][f32]), the record stream and the scoutable table, and SKIPS the inert
+middle (~0x113c7-0x2dcdb); the re-serialisation re-emits those fields
+canonically. That is why no byte-range hash matches, why the inert middle passes,
+why the node/property tables fail on any byte change, and why the hash moves on
+resume (the per-load stamp) but not between two same-session saves.
+
+**Negative results (so the next session does not repeat them):** h00 is not
+hashlittle over the header's own fields, any contiguous file range, the
+consumed-parts concatenation with a +-0x400 boundary grid around the inert
+middle, or with header-field seeds; not crc32/crc32c/adler32/crc16 (all 65536
+polynomials)/fletcher/17 custom families x ~20 ranges on 7-13 game-written
+saves; the write-path stream helpers (0x142fe1db0/0x142fe1c00/0x142fe0950...) are
+cursor-only; a whole-image scan found no callers of the hashlittle; and h00 is
+not stored outside the file (all saves, the registry, AppData and the game
+folder scanned).
