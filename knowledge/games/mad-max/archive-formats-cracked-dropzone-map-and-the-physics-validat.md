@@ -1077,3 +1077,49 @@ Session 19 cracked the record hash; sessions 20-22 closed the file-adding gate e
   the property block with 'PP' padding markers, and the PropTrack keys ([tag
   byte][f32 value] sequences, e.g. '00 00 80 3f' = 1.0f). Decoding the tag semantics
   and the track headers is needed before the color values can be shifted precisely.
+
+## Session 26 (2026-12-02): the render-and-verify strand (gate 6) + the model format's first recon (.lod is text, .rbn is a descriptor, .rbs is the geometry bitstream)
+
+### The render-and-verify pipeline (user-requested, essential for a DLC-sized expansion)
+Physical assets (geometry, new land, models) need to be SEEN before and after they
+ship, without a boot+drive per iteration. Three layers, in dependency order:
+1. **The offline viewer** (the fast iteration loop): parse `.lod` -> `.rbn` -> `.rbs`
+   + decode the referenced `.ddsc` textures (DXT1/5 + uncompressed, all numpy) ->
+   render a turntable (a software rasterizer + Pillow). A preview of any game model
+   in seconds; also the format documentation the compiler needs as its inverse.
+2. **The in-game staging harness** (the user's "separate staging world"): a dedicated
+   `dlc_win64/<name>/` pack using the PROVEN mount+activation route (the folder scan
+   mounts any pack with game0.tab+game0.arc+comp.dat; the installinfo record activates
+   it; its rec0 `<name>_world.bin` is read at world load) placing a spawn marker and
+   the staged content - new lands added to the vanilla world manifest or a separate
+   region. The player drives to the marker and sees it in the REAL engine (lighting,
+   LODs, streaming) - the final verification, zero renderer work.
+3. **The mesh compiler** (actual authoring): Blender/Python mesh ->
+   `.rbs`/`.rbn`/`.lod`/`.ddsc` + landscape-patch authoring for new land.
+
+### The model format's first recon
+- The model stack is three files per LOD level, and two of three are already
+  readable:
+  - **`.lod`** - a plain TEXT manifest: the `.rbn` path, 4 switch distances (often
+    "-"), and a float (e.g. 10.0). Trivial to parse and to author.
+  - **`.rbn`** (`RBNDL` magic, v2) - the render-node descriptor: the model path, the
+    referenced `.rbs` path, hashes, a bounding box (readable floats, e.g.
+    0.786/7.185/2.663 for a lamp), an identity-ish matrix (1.0f runs) and a texture
+    reference table (u32 counts + 'textures' paths).
+  - **`.rbs`** (`RBSDL` magic, v2) - the geometry: the header carries the vertex and
+    index counts (observed: 8 and 1235 = the vertex count, with
+    (filesize-header)/1235 = 28.0 bytes per vertex) and then the BIT-PACKED vertex
+    stream (the 0x7ffffd/0x00fcff7f patterns = quantized data) - the one real RE
+    task, and the prerequisite for both the viewer and the compiler.
+- The models do NOT live in game0 rec7's SARC (which holds only
+  xlsc/xvmc/ddsc/bin/guistreamertexturelistc/relicsetc); e.g. game4 rec8371's SARC
+  holds the prop models (`models/a00/props/lamps/fire/*_lod1.rbn`,
+  `*_lod1ge0.rbs`, `*.lod`).
+
+### Gotchas
+- The .rbs header's 32x32 (or other) w/h can describe only the base level while the
+  payload is a flat pixel array (the same pattern as the color-curve LUTs) - always
+  cross-check the count/stride against the file size before trusting the header.
+- A model's own SARC container is the resolution root for its .rbs (the same
+  basename-hash rule as the raw records; the container's entries resolve, session
+  23).
