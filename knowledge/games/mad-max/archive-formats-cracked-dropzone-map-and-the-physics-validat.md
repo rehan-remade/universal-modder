@@ -994,3 +994,53 @@ Session 19 cracked the record hash; sessions 20-22 closed the file-adding gate e
   differential.
 - The DLC world payload's size: a small property container (1-46 KB decompressed)
   keyed by `hashlittle('<pack>_world.bin')` as the pack tab's rec0.
+
+## Session 24 (2026-12-01): the pack ACTIVATION filter found, the pack content read PROVEN (a new pack's world file is read at world load), and the in-game art source bounded
+
+### The pack content read - PROVEN (the distribution model's last gate, closed)
+- A new pack `dlc_win64/frworld2/` with (a) `comp.dat` = "deadbeef", (b) a vanilla-format
+  installinfo record (`"<name>\n<ver>\n0\n<n>\n<n>\n1\n"`, raw, hash =
+  `hashlittle('<name>.dlcinstallinfo')`) and (c) a CORRUPT copy of its per-pack world file
+  (hash = `hashlittle('<name>_world.bin')`, a unique 19-byte pattern x 1017516 B) mounts
+  (the folder scan) and its world file is READ AT WORLD LOAD: the live in-world scan for
+  the pattern found 1819 hits over 5.1 GB.
+- Session 23's null result is explained: that probe pack had NO installinfo record, so it
+  never ACTIVATED and its content was never read.
+
+### The activation filter's code map (all live, base 0x140000000)
+- `0x142257810` = the per-pack ACTUATOR: comp.dat-check (`0x142257740`) -> installinfo-read
+  (`0x1422511b0`) -> compare the result against the state's field at +0x8 -> set the active
+  flag at +0xc on a match.
+- `0x1422511b0` = the installinfo reader: opens `dlc/%s/%s.dlcinstallinfo` (RVA 0x12e1018)
+  through the VFS (the scheme chosen between 0x1412576d0 and "compressed_archive"
+  0x1412e1038 by the comp.dat flag), parses it (0x14238e040), reports errors through an
+  import thunk's virtual call.
+- `0x142257740` = the comp.dat path builder (`%s\comp.dat`, RVA 0x12e16a8) + an existence
+  check (0x1429c98d0) -> a bool.
+- The pack model, complete: a pack needs game0.tab + game0.arc + comp.dat + an installinfo
+  record; its rec0 world file (the world manifest) is read at world load; its other records
+  resolve by basename hash through the merged index. A pack ADDS; it never overrides.
+
+### The in-game art source (a bounded negative, 4 boots)
+- Recoloring the SARC's copies of `globalcolor_dif`, `landscape_sandcolor`, `sun_dif`,
+  `lensflare_dif` (72,718 / 305,066 / 256 / 2,816 DXT blocks) renders NOTHING in-game; the
+  sand's RAW record (game13 rec88) recolor renders nothing either. The menu's fade texture
+  (the same SARC, the same route) DOES render (session 23's green).
+- Those atmosphere/landscape texture names exist ONLY in game0 rec7's SARC (no other
+  container, no other raw record) - decoy/unused copies for the world render. The world's
+  colors come from the lighting/environment data (`global/environment_presets`, the
+  daycycle cubemaps: game8 rec174 / game6 rec10 / game7 rec272 / rec191 hold the
+  `skybox_*_small_dif` cubemaps, 5-70 MB) and the world-streamed landscape patches
+  (`locations/aXX/landscape_locations/*.fl.mdic`).
+- Practical rule: to change the WORLD's look, target the daycycle cubemaps (raw records,
+  the streaming path) or the environment presets' color values; the SARC route is for
+  immediate/GUI resources (the menu's fade, the GUI textures).
+
+### Gotchas
+- A mounted pack does not mean an ACTIVE pack: without a valid installinfo record the
+  engine never reads the pack's content (a silent, graceful no-op).
+- The launch wrapper can reuse an already-running game: always kill by exact PID and
+  confirm a NEW pid on launch, or the boot tests stale state.
+- DXT recolor: rewriting a block's 2 RGB565 color endpoints (the indices untouched) is a
+  safe structural edit for both DXT1 (colors at +0) and DXT5 (colors at +8, after the
+  alpha block); fully-neutral (r==b) textures need a tint, not a channel swap.
