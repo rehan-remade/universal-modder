@@ -1044,3 +1044,36 @@ Session 19 cracked the record hash; sessions 20-22 closed the file-adding gate e
 - DXT recolor: rewriting a block's 2 RGB565 color endpoints (the indices untouched) is a
   safe structural edit for both DXT1 (colors at +0) and DXT5 (colors at +8, after the
   alpha block); fully-neutral (r==b) textures need a tint, not a channel swap.
+
+## Session 25 (2026-12-02): the in-game art source narrowed to the environment presets + the color-curve LUTs (the LUT recolor tool built; the in-game verification blocked - no user)
+
+### The environment presets (the world's look, data-valued)
+- `global/environment_presets.blo` = patch rec1196 (a raw record, 274452 -> 833340 B,
+  an RTPC container - 'RTPC' magic, v1). It holds the day-cycle presets:
+  `CEnvironmentPresetDayCycle`, `Csun_daycycle_core`/'Sun_Core',
+  `Csun_daycycle_edgeflash`/'Sun_EdgeFlash', `Csun_daycycle_rainbow_red`,
+  `CEnvironmentPresetLocal` + the `camera_light_color`/`camera_light_second_color`
+  PropTracks (keyframed float tracks) and the references to the color-grading LUTs.
+- This is a DATA-valued art source: the sun's color/height over the day, the camera
+  lights, the per-preset grading LUT - recolorable through the shipped record route.
+
+### The color-curve LUTs (32 SARC entries) + the recolor tool
+- Every `textures/color_curves/*` entry in game0 rec7's SARC is an uncompressed 32-bit
+  table whose payload is a FLAT pixel array (the header's 32x32 is only the base level;
+  the data is 131072 B = a 32x32x32 or 256x128 LUT).
+- `s25_lut.py` recolors any set of them in place (the SARC route: modified copies
+  appended at the payload end + the entries' offs re-pointed + rec7 relocated) -
+  swap/invert modes.
+
+### Gotcha: the attract screen does NOT grade
+- Recoloring 2, then ALL 32 LUTs (32 x 32768 pixels) leaves the attract key-art
+  unchanged: the attract/press-start screen is a static, ungraded image. Any
+  color-grading verification needs the world view (a drive) - plan sessions so a
+  user is available for visual checks, or use boot-window crash/memory
+  differentials that need no clicks.
+
+### The RTPC day-cycle structure (started)
+- The layout is a property tree: a type tag ('C...' class name), the instance name,
+  the property block with 'PP' padding markers, and the PropTrack keys ([tag
+  byte][f32 value] sequences, e.g. '00 00 80 3f' = 1.0f). Decoding the tag semantics
+  and the track headers is needed before the color values can be shifted precisely.
