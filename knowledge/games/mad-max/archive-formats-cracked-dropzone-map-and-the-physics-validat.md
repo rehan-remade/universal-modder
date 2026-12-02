@@ -894,3 +894,39 @@ folder scanned).
 **Negative fit (quantified, so it is not repeated):** hashlittle (initvals 0/deadbeef/33116f7f/83a89d0d/1/ffffffff/19930522) over the stream variants (whole / minus the section header / minus field 0 / payloads-only / tags+payloads) + crc32/adler32/fnv family/djb2/sdbm/oaat/murmur3 over the same + 7 per-field accumulator shapes - no match against the known h00 pairs. Closest: murmur3 over no_sec_hdr = b430c2a4 (target b48009aa).
 
 **Session 17 decision (user-approved):** with the save writer delivered by the memory route (the property-table setter + game-computed h00), the offline fold is no longer required for the project's goals, and the work PIVOTS to the DLC's non-save gates: the `.tab` name hash (a SECOND hash family, still uncracked - 0/4000 for hashlittle across 6 name forms x 9 initvals, while the runtime name ids and the ADF roots are lookup3), which unlocks new-path loading for the repacker gate, then new mesh paths / world streaming / the compiler / FMOD. The five-pillar shipping build (gating, economy, convoy, AI, handling) remains intact and untouched.
+
+## Sessions 19-22 (2026-12-01): the .tab name hash is CRACKED, the new-path read proven twice, and the DLC MOUNT GATE IS OPEN (the engine scans `dlc_win64`)
+
+Session 19 cracked the record hash; sessions 20-22 closed the file-adding gate end to end and opened the distribution model. All findings are first-hand from the live process (base 0x140000000) plus boot differentials.
+
+### The record hash (session 19) — the gate's first half
+- A record's hash is **Jenkins lookup3 `hashlittle` over the path's BASENAME** (the file name without directories — `strchr(path,'/')` then `hashlittle`, code at 0x142fd71d0 tail-calling the hasher 0x142fbd230). VFS objects with version >= 2 at `[obj+0x16c]` use the FULL path (also lookup3).
+- Verified offline: **4,978 of 4,978** raw records across all 44 archives match `hashlittle(basename)` of a real inner file name; re-verified live by the resolution. **New confirmation (session 22): all four DLC packs' installinfo records match `hashlittle('<packname>.dlcinstallinfo')`** — an independent, boot-relevant proof of the same rule.
+- The resolution: the hasher feeds an inlined `std::lower_bound` binary search over the merged, per-archive-sorted 16-byte `(hash, x, b, c)` record arrays (game0's 299 records, game1's 139, ... found in the heap by scanning for a known hash + its c-size; the archive-index objects hold `[begin][end][end]` at a 0x60 stride).
+
+### The new-path read (sessions 20-21)
+- **Session 20 (the engine reference):** re-pointing `settings/player.bin`'s record (hash `hashlittle('player.bin')` = 0xbf628d77, game0 rec124) at a marker payload **crashes the boot** — the engine opened the record by its basename hash at boot and read our bytes. The read proof for engine references.
+- **Session 21 (the boot-file map):** every `settings/*.bin` is a raw record opened by basename hash at boot — player.bin (game0 rec124), post_effects.bin (rec127, 5 edge_fade textures), roads.bin (rec125, 63 texture refs), voice_over_definitions.bin (game13 rec848, 34 dialogue refs), worlddecorations.bin (rec849, 9 model refs), factions/game_materials/useredges/weathersettings (game0 rec92-123), settings_core.bin (patch rec3250), world.bin (patch rec2286 — the world manifest, 115 plain path refs), memorylimits.bin (game13 rec839). These are the mod's natural "root" references.
+- **Session 22's correction to session 21's second differential:** the post_effects edge_fade re-point is a **texture-registry lookup, not a file read** — a *byte-exact copy* of the vanilla `edge_fade_main_menu.ddsc` at a new name still blacks the menu. So the black-menu differential proves the registry lookup / the broken fade pass, not a read. The read proofs remain session 20's player.bin plus the boot-opened `settings/*.bin` files. Practical rule: to change a texture, **patch its existing record** (game13 rec51 for edge_fade_main_menu), never re-point a reference at a new name.
+- **Liveness map (session 22):** only the engine's own boot-opened `settings/*.bin` resolve+read at boot; roads.bin's 63 texture refs, the bios.xlsc character textures and the world.bin refs are LAZY (a corrupt payload at either boots clean).
+
+### The DLC pack model (sessions 17-18 mapped, session 22 PROVED)
+- **The mount is a FOLDER SCAN.** The live heap carries the `dlc_win64\*.*` FindFirstFile wildcard; every subfolder of `dlc_win64/` with `game0.tab` + `game0.arc` + `comp.dat` is mounted at boot — **no registration, no Steam/DLC-ownership check, no config file**. Proven live: a new `dlc_win64/frtest/` auto-mounted (mount entries `dlc_win64\frtest`, the constructed `dlc/frtest/frtest_world.bin`, and a `VFSzlib_frtest` archive object all in the heap) and the game booted clean.
+- **The pack's records merge into the engine's index.** The mount function (0x142fcf360 + twin 0x142fd3280) opens `%s/%s%d.tab` per mount entry and reads the 0x800 flat/grouped tabs (every DLC tab is the MAIN 16-byte layout — the "12-byte DLC table" of session 18 was a red herring). An authored record with a hash present in no vanilla tab appears **exactly once** in a 5.1 GB heap scan as a 16-byte `(hash,x,b,c)` record — the game parsed and merged our tab.
+- **The installinfo format decoded:** a raw record (b == c) keyed `hashlittle('<name>.dlcinstallinfo')` with payload `"<name>\n<ver>\n0\n<n>\n<n>\n1\n"`. Pack content records are raw-deflate (b != c) like the main archives.
+- **The engine opens `dlc/%s/%s_world.bin` per pack** — a pack is expected to ship its own world.bin (the additive world model). A pack without one boots clean (non-fatal).
+- **Packs ADD; they do not override.** A pack record with the same hash as a vanilla record loses the resolution (the player.bin collision differential: the pack's record with hash 0xbf628d77 + a marker payload → clean boot, marker absent, no crash → the vanilla game0 record wins). So a new pack ships NEW files (any new path resolves through the merged index via the basename hash); to CHANGE an existing file you still patch its existing record.
+- **The DLC enumeration's code map:** the enumeration worker at 0x14225fec0 (spawned by the "DLC Enumeration" profiler zone at 0x1422602d0), the per-pack processor at 0x14225fac0 (comp.dat check at 0x142257740 → installinfo read at 0x1422511b0 → append to the pack list at 0x14225f6c0), the pack-list clearing function at 0x14225fc40, the `dlc_` mount-name builder at 0x14225f350.
+
+### Reference liveness (what resolves when — the "reference choice matters" law, extended)
+| reference container | opened | refs resolved at |
+|---|---|---|
+| engine `settings/*.bin` | boot | boot (proven: player.bin crash) |
+| post_effects edge_fade | boot | registry lookup, NOT a file read |
+| roads.bin's 63 texture refs | boot | world/streaming load (lazy) |
+| bios.xlsc GUI texture refs | boot | character textures lazy; the s17 crash was a missing-path null-deref |
+| world.bin's 115 path refs | boot | world load, lazy beyond the test window |
+
+### The practical recipes (as shipped in the toolbox)
+- **Add a new file:** `newhash.py <path>` for the basename hash → append the payload at the pack's (or game0's) `.arc` end, 512-aligned (raw with b == c for the pack's installinfo-style records; raw-deflate with b = compressed / c = decompressed for content records) → append the 16-byte tab record → drop the folder in `dlc_win64/<name>/` (it auto-mounts) or append to game0's tab. Verify the mount with `s22_findrec.py` (a unique-hash 16-byte record in the heap).
+- **Change an existing file:** patch its record's payload span + repoint the record's x/b/c (the proven shipping route: `mmx2_patch.py`, the sessions 2-6 pillars).
