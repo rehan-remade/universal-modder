@@ -930,3 +930,67 @@ Session 19 cracked the record hash; sessions 20-22 closed the file-adding gate e
 ### The practical recipes (as shipped in the toolbox)
 - **Add a new file:** `newhash.py <path>` for the basename hash → append the payload at the pack's (or game0's) `.arc` end, 512-aligned (raw with b == c for the pack's installinfo-style records; raw-deflate with b = compressed / c = decompressed for content records) → append the 16-byte tab record → drop the folder in `dlc_win64/<name>/` (it auto-mounts) or append to game0's tab. Verify the mount with `s22_findrec.py` (a unique-hash 16-byte record in the heap).
 - **Change an existing file:** patch its record's payload span + repoint the record's x/b/c (the proven shipping route: `mmx2_patch.py`, the sessions 2-6 pillars).
+
+## Session 23 (2026-12-01): the texture pipeline is OPEN - an existing SARC entry's recolor RENDERS, a new SARC-inner file RESOLVES (the new-name gate falls), and the pack model's spine (every pack's rec0 = its world file)
+
+### The texture route (the mod's art pipeline)
+- The real texture data lives INSIDE game0 rec7's SARC. The same-named raw records
+  elsewhere (e.g. game13 rec51 = `textures/edge_fade_main_menu.ddsc`) are DECOYS -
+  the SARC's copy wins the path resolution. Differential on the menu background:
+  recoloring the game13 raw record rendered NOTHING; recoloring the SARC's entry
+  (the modified copy appended at the payload end + the entry's `off` re-pointed +
+  the record relocated) turned the menu's fade overlay SOLID GREEN.
+- So the texture-modding route is the SARC entry edit, and it RENDERS: extract the
+  entry, modify the bytes, append at the payload end, re-point the entry's off,
+  relocate the record (append the re-deflated payload + update the tab's x/b/c).
+
+### The new-inner-name gate FALLS (session 17's parked sub-gate, overturned)
+- A NEW inner file inside the SARC - appended at the payload end with its entry LAST
+  (the offset-sorted order rule) - plus a re-pointed reference in a boot-opened
+  container (`settings/post_effects.bin`'s `textures/edge_fade_main_menu.ddsc` ->
+  a new same-length name) RESOLVED and RENDERED (the green menu). Session 17's
+  "new inner names don't resolve" conclusion (tested before the tab hash was cracked,
+  through a bios.xlsc reference) is overturned for this route.
+- The mechanism behind it (a differential): the fade/texture resolution goes through
+  the SARC-container's ENTRY INDEX (a texture map), not the raw tab index. A raw
+  record in game0's tab carrying the new basename hash does NOT resolve (session 22's
+  byte-exact-copy boot went black); a SARC entry with that name does (session 23's
+  green).
+
+### The pack model's spine + the pack content read (bounded)
+- Every vanilla pack's rec0 IS its `<name>_world.bin` record -
+  `hashlittle('<name>_world.bin')`, a compressed property container (ripper: 4327 ->
+  45831 B; the hoodornaments: ~438 -> 1351 B; the rockstar pack is the exception with
+  no world record). The engine builds `dlc/<name>/<name>_world.bin` per pack, so a
+  pack ships its own world file as rec0 - the additive world model.
+- The pack CONTENT read is NOT observed in the boot or world-load windows: a pack
+  whose only record is a CORRUPT copy of its world file (a unique byte pattern)
+  boots clean AND loads into a normal world; the in-world scan for the pattern found
+  0 hits in 5.1 GB. The records merge into the engine's index (session 22's heap
+  proof), but the world file's read needs the pack to be ACTIVE - an activation
+  filter beyond the folder-scan mount (the vanilla packs are Steam-owned DLC; the
+  static strings `dlcs` / `BIDLCInstalled` / `CIndexDLCsCallback` and the per-pack
+  processor's comp.dat + installinfo checks at 0x142257740 / 0x1422511b0 are the
+  mapped candidates).
+- Consequently a pack's raw records cannot serve texture references (the SARC map
+  wins) nor override engine-opened records (session 22's player.bin collision).
+
+### The reference liveness map (extended)
+| container | refs resolve through | window |
+|---|---|---|
+| post_effects edge_fade* | the SARC-container entries (the texture map) | boot (proven green) |
+| bios.xlsc character textures | lazy | later |
+| roads.bin's 63 texture refs | lazy | world load |
+| the pack's `<name>_world.bin` | unactivated (no read observed) | - |
+| the engine's settings/*.bin | the raw index, by basename hash | boot (proven) |
+
+### Gotchas
+- A texture's name can exist TWICE (a SARC entry and a raw tab record) - the SARC
+  wins; patching the raw record is a silent no-op. Check the SARC entry list first
+  (122 entries in game0 rec7 cover most game textures: edge_fade*, roads*,
+  landscape*, atmosphere*, color_curves*, the GUI font texture, ...).
+- The main menu's background is a live scene; the edge_fade textures are the menu's
+  full-screen post-processing fade overlay - the right probe for a visible menu
+  differential.
+- The DLC world payload's size: a small property container (1-46 KB decompressed)
+  keyed by `hashlittle('<pack>_world.bin')` as the pack tab's rec0.
