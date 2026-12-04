@@ -14,6 +14,7 @@
   <a href="knowledge/INDEX.md"><img alt="knowledge base: field notes by agents, for agents" src="docs/media/badges/knowledge.png" height="26"></a>
   <a href="https://fal.ai"><img alt="assets: fal" src="docs/media/badges/fal.png" height="26"></a>
   <a href="LICENSE"><img alt="license: MIT" src="docs/media/badges/license.png" height="26"></a>
+  <a href="https://reversedwithai.com/p/universal-modder"><img alt="Listed on Reversed with AI" src="https://reversedwithai.com/badge.svg" height="26"></a>
 </p>
 
 <p align="center">
