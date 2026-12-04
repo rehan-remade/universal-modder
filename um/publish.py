@@ -34,7 +34,10 @@ SECRET_PATTERNS = [
     # classic tokens (ghp_, gho_, ...) and fine-grained personal access tokens (github_pat_)
     ("GitHub token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{60,})")),
     ("AWS key id", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
-    ("private key", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
+    ("private key", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----")),
+    # Google Cloud / AI Studio (Gemini) keys: AIza + 35 characters
+    ("Google API key", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}(?![0-9A-Za-z_\-])")),
+    ("Hugging Face token", re.compile(r"\bhf_[A-Za-z0-9]{34,}\b")),
 ]
 DECOMP_PATTERNS = [
     ("Ghidra auto-name", re.compile(r"\b(?:FUN|DAT|LAB|PTR)_[0-9a-fA-F]{6,}\b")),
@@ -45,7 +48,10 @@ CODE_EXT = {".cs", ".c", ".cpp", ".h", ".hpp", ".py", ".lua", ".js", ".ts", ".rs
             ".hlsl", ".glsl", ".as", ".vb", ".il"}
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache", "obj", ".vs", ".idea"}
 TEXT_EXT = {".cs", ".c", ".cpp", ".h", ".hpp", ".py", ".lua", ".js", ".ts", ".json", ".toml", ".ini", ".cfg", ".txt", ".md", ".xml",
-            ".yaml", ".yml", ".rs", ".java", ".kt", ".gd", ".rpy", ".psc", ".sh", ".ps1", ".bat", ".gml", ".hlsl", ".glsl", ".env"}
+            ".yaml", ".yml", ".rs", ".java", ".kt", ".gd", ".rpy", ".psc", ".sh", ".ps1", ".bat", ".gml", ".hlsl", ".glsl", ".env",
+            # config and build files that hold publishing tokens (gradle.properties, App.config, .cmd launchers)
+            ".properties", ".gradle", ".kts", ".conf", ".config", ".cmd", ".csproj", ".props", ".jsonc", ".html", ".htm",
+            ".mjs", ".cjs"}
 ARCHIVE_EXT = {".pak", ".utoc", ".ucas", ".bsa", ".ba2", ".vpk", ".rpf", ".pck", ".assets", ".bundle", ".sga", ".big", ".wad", ".bdt", ".archive"}
 # an env file's committed template (.env.example, .env.dist...): its keys are checked, its name isn't a failure
 ENV_TEMPLATE_EXT = {".example", ".sample", ".template", ".dist"}
@@ -55,6 +61,17 @@ def _is_env_file(name: str) -> bool:
     """.env, config.env and .env.local / .env.production, in any case (Windows treats .ENV as .env)."""
     low = name.lower()
     return low.endswith(".env") or low.startswith(".env.")
+
+
+def _read_text(p: Path) -> str:
+    """A text file as str. Windows PowerShell 5.1 writes `>` and Out-File output as UTF-16LE with a BOM, and a
+    UTF-16 file read with the locale codec has a NUL between every character, so no pattern would match it."""
+    data = p.read_bytes()
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return data.decode("utf-16", errors="replace")
+    if data[:3] == b"\xef\xbb\xbf":
+        return data[3:].decode("utf-8", errors="replace")
+    return p.read_text(errors="replace")
 
 
 def _sha1(p: Path) -> str:
@@ -156,7 +173,7 @@ def check(mod: str, game: str | None = None) -> int:
         # env files and their templates have no text suffix (.env.local, config.env.example), nor has direnv's .envrc
         if f.suffix.lower() in TEXT_EXT or env or _is_env_file(f.stem) or f.name.lower() == ".envrc":
             try:
-                txt = f.read_text(errors="replace")
+                txt = _read_text(f)
             except OSError:
                 continue
             for label, rx in SECRET_PATTERNS:
