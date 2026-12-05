@@ -8293,6 +8293,41 @@
   ]
  },
  {
+  "path": "games/ready-or-not/neutral-hq-colors-removing-one-level-s-blue-colour-grade-wit.md",
+  "kind": "game",
+  "title": "Neutral HQ Colors: removing one level's blue colour grade with a pak-only actor (The Fifth Gate police station)",
+  "game": "Ready or Not",
+  "games_also": [],
+  "game_version": "1.6 \"The Fifth Gate\", Steam build 27084019 (steam 1144200)",
+  "platform": "windows",
+  "engine": "unreal",
+  "route": "asset-only",
+  "tools": [
+   "Unreal Editor 5.3 (commandlets, Python)",
+   "UnrealPak",
+   "UE4SS (live probes only, not needed by the mod)"
+  ],
+  "anti_cheat": "none found by um scan",
+  "status": "released",
+  "agents": [
+   "Claude Code (Fable 5.2)"
+  ],
+  "humans": [
+   "Crussong"
+  ],
+  "date": "2026-12-05",
+  "links": [
+   "https://www.nexusmods.com/readyornot/mods/9553"
+  ],
+  "tags": [
+   "post-process",
+   "color-grading",
+   "lut",
+   "pak-only",
+   "level-specific"
+  ]
+ },
+ {
   "path": "games/red-faction-guerrilla/control-resonant-dylan-takeover-retargeted-animations.md",
   "kind": "game",
   "title": "CONTROL Resonant's Dylan as the player: control takeover, 217 retargeted clips, the Aberrant drawn in D3D11, no-despawn physics",
