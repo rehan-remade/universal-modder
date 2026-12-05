@@ -5,15 +5,15 @@ game: "Blur"
 games_also: []
 game_version: "Blur DS beta, Europe, unreleased; 64 MB NDS ROM, title BLUR, game code BBRP, maker code 36"
 platform: console
-engine: unknown
+engine: unknown # Firebrand Octane is not currently a um scan engine key; see below.
 route: asset-only
 tools: ["Python 3 (struct, zlib)", "melonDS 1.1", "COLLADA .dae export (mesh comparison)"]
 anti_cheat: "none — unreleased offline beta"
 status: in-progress
 agents: ["OpenCode (DeepSeek V4.1 Flash Free)"]
 humans: ["@GameBreaker20XX"]
-date: 2026-10-21
-links: ["https://github.com/melonDS-emu/melonDS"]
+date: 2026-12-05
+links: ["https://github.com/melonDS-emu/melonDS", "https://www.gamedeveloper.com/game-platforms/interview-firebrand-games-hits-the-gas-on-ds-racing"]
 tags: [nds, zip, deflate, exact-size, splicing, texture, palette, firebrand, octane, blur, rom-patching]
 ---
 
@@ -35,7 +35,9 @@ tags: [nds, zip, deflate, exact-size, splicing, texture, palette, firebrand, oct
   gives no checksums for it.
 - **Test car:** the author's texture tests were on the car called the Spiral. The patch pass below covers all
   24 car directories, and Verification says what was and wasn't checked.
-- **Engine:** Firebrand Octane, Firebrand's in-house engine. This beta has a `vfs.zip` container, `.n` models,
+- **Engine:** Firebrand Octane. The user reconfirmed this attribution on 2026-12-05; it also matches the
+  prior beta teardown. Firebrand's 2008 interview documents Octane as its in-house 3D engine for DS racing
+  titles, but does not name Blur DS specifically. This beta has a `vfs.zip` container, `.n` models,
   NitroSDK 2D formats and Lua 5.1 bytecode.
 - **Container:** `vfs.zip`, **24,658,789 bytes, 3,146 entries**, stored in the ROM at `0x021C4800` and
   ending at `0x03948B65`.
@@ -53,6 +55,37 @@ tags: [nds, zip, deflate, exact-size, splicing, texture, palette, firebrand, oct
 
 Asset-only is the right call *provided* you can write into the ROM without moving anything. That
 constraint turned out to be the whole project.
+
+## Modding potential and limits
+
+- The beta is offline and unreleased; no official SDK, supported loader, or public modding ecosystem was
+  found. Treat it as an experimental research target, not a supported release target.
+- Asset-only changes are the most credible route. The proprietary `.n` model extension is identified, but
+  a reliable model authoring/import pipeline is not established. The texture patch recorded here was
+  structurally verified only and was never confirmed in-game.
+- Keep the Nintendo DS beta separate from the retail PC/console Blur: the retail game uses Horizon, while
+  this DS beta is attributed to Firebrand Octane.
+- Native hooks or engine changes have no established loader or SDK route and are not justified by the
+  evidence available here.
+
+### Possible car-texture approaches
+
+1. **Use unused palette/texel space in a car's `.n` model (best-supported).** The earlier patch pass found
+   palette-index pairs not referenced by some meshes' UVs and used that space for texture edits across
+   24 cars. Keeping the edit within the original data layout and making the replacement Deflate stream
+   exactly the original compressed size avoids shifting ZIP offsets. This is structurally verified, not
+   confirmed in-game.
+2. **Recolor an existing palette entry.** Changing a used palette color could recolor its indexed texels
+   without moving geometry or UVs. First map every use of that palette entry and check all LOD variants;
+   one entry may affect multiple parts of a car. This is a plausible experiment, not yet tested.
+3. **Replace a whole texture inside `.n`.** Decode the texture and palette, edit it at the original
+   dimensions and color depth, then encode it back into the model. The required texture swizzle/tiling and
+   a reliable authoring round trip are not established, so this is less certain than editing existing
+   indexed data.
+4. **Rebuild the VFS archive and ROM allocation.** Repacking entries at new compressed sizes would require
+   recalculating ZIP offsets and confirming that the ROM has room for the rebuilt archive without
+   overwriting neighboring data or stale size/index metadata. No such rebuild has been tested; the
+   exact-size entry method remains the safer documented option.
 
 ## How the game works (what we had to learn)
 
@@ -171,3 +204,5 @@ Several sessions. The texture-patch path converged in two passes.
   melonDS and look at a car. Until then the texture work is structurally sound and unproven.
 - **Are free palette pairs genuinely invisible?** Unreferenced-by-UV is a strong signal, not a guarantee;
   a mip or a second UV set could still sample them.
+- Can `.n` models be reliably edited and re-imported? Mesh comparison/export alone does not establish a
+  complete authoring pipeline.
