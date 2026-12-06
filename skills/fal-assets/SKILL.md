@@ -86,7 +86,10 @@ boss music, a voiced line.
 | Anything else | `um fal run <endpoint> key=value key:=json image_url=@local.png` | any |
 
 Other useful endpoints:
-- 3D: `tripo3d/tripo/remesh` and `fal-ai/meshy/v5/remesh` (low-poly, game-ready), `fal-ai/trellis-2/retexture`.
+- 3D: `tripo3d/tripo/remesh` (low-poly, game-ready), `fal-ai/trellis-2/retexture`.
+  For Meshy remeshing, call the [Meshy Remesh API](https://docs.meshy.ai/en/api/v2/remesh) directly
+  (`POST https://api.meshy.ai/openapi/v2/remesh`) with `MESHY_API_KEY` as a bearer token, not a fal key.
+  Pass either a public `model_url` or an `input_task_id` from a successful Meshy task.
 - Motion: `fal-ai/hunyuan-motion` (text → motion).
 - Icons: `fal-ai/recraft/v4.1/text-to-vector` (SVG icons).
 - Video cutouts: `pixelcut/video-background-removal`.
