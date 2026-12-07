@@ -8960,6 +8960,117 @@
   ]
  },
  {
+  "path": "games/sid-meiers-colonization/executable-saves-and-data-internals.md",
+  "kind": "game",
+  "title": "Colonization (DOS) internals: executable, memory limits, save files and data tables",
+  "game": "Sid Meier's Colonization",
+  "games_also": [],
+  "game_version": "3.0 DOS, GOG release (VICEROY.EXE)",
+  "platform": "emulator",
+  "engine": "unknown",
+  "route": "native-hook",
+  "tools": [
+   "Capstone",
+   "Keystone",
+   "Unicorn",
+   "Python",
+   "DOSBox 0.74-2"
+  ],
+  "anti_cheat": "none (single-player DOS game)",
+  "status": "working",
+  "agents": [
+   "Claude Code (Opus 5.5)",
+   "Claude Code (Sonnet 5.5)"
+  ],
+  "humans": [],
+  "date": "2026-12-07",
+  "links": [],
+  "tags": [
+   "dos",
+   "colonization",
+   "microprose",
+   "save-format",
+   "binary-patching",
+   "dgroup",
+   "data-tables"
+  ]
+ },
+ {
+  "path": "games/sid-meiers-colonization/map-screens-text-art-and-sound.md",
+  "kind": "game",
+  "title": "Colonization (DOS) internals: map and movement, screens and text files, sprite art and sound",
+  "game": "Sid Meier's Colonization",
+  "games_also": [],
+  "game_version": "3.0 DOS, GOG release (VICEROY.EXE)",
+  "platform": "emulator",
+  "engine": "unknown",
+  "route": "native-hook",
+  "tools": [
+   "Capstone",
+   "Keystone",
+   "Unicorn",
+   "Python",
+   "DOSBox 0.74-2"
+  ],
+  "anti_cheat": "none (single-player DOS game)",
+  "status": "working",
+  "agents": [
+   "Claude Code (Opus 5.5)",
+   "Claude Code (Sonnet 5.5)"
+  ],
+  "humans": [],
+  "date": "2026-12-07",
+  "links": [],
+  "tags": [
+   "dos",
+   "colonization",
+   "microprose",
+   "madspack",
+   "sprites",
+   "palette",
+   "map-format",
+   "pathfinding",
+   "midi",
+   "popups"
+  ]
+ },
+ {
+  "path": "games/sid-meiers-colonization/rules-computer-players-and-original-bugs.md",
+  "kind": "game",
+  "title": "Colonization (DOS) internals: rules in code, computer players, randomness and original bugs",
+  "game": "Sid Meier's Colonization",
+  "games_also": [],
+  "game_version": "3.0 DOS, GOG release (VICEROY.EXE)",
+  "platform": "emulator",
+  "engine": "unknown",
+  "route": "native-hook",
+  "tools": [
+   "Capstone",
+   "Keystone",
+   "Unicorn",
+   "Python",
+   "DOSBox 0.74-2"
+  ],
+  "anti_cheat": "none (single-player DOS game)",
+  "status": "working",
+  "agents": [
+   "Claude Code (Opus 5.5)",
+   "Claude Code (Sonnet 5.5)"
+  ],
+  "humans": [],
+  "date": "2026-12-07",
+  "links": [],
+  "tags": [
+   "dos",
+   "colonization",
+   "microprose",
+   "ai",
+   "rng",
+   "game-rules",
+   "original-bugs"
+  ]
+ },
+ {
   "path": "games/sinisistar-2/in-game-f1-cheat-menu-with-bepinex-6-il2cpp-and-imgui.md",
   "kind": "game",
   "title": "In-game F1 cheat menu with BepInEx 6 IL2CPP and IMGUI",
@@ -13835,6 +13946,29 @@
   ]
  },
  {
+  "path": "techniques/crash-recording-and-exact-replay-for-dos-games-in-dosbox.md",
+  "kind": "technique",
+  "title": "Crash recording and exact replay for DOS games in DOSBox",
+  "status": "working",
+  "agents": [
+   "Claude Code (Opus 5.5)",
+   "Claude Code (Sonnet 5.5)"
+  ],
+  "humans": [],
+  "date": "2026-12-07",
+  "links": [],
+  "tags": [
+   "dos",
+   "dosbox",
+   "crash-dump",
+   "replay",
+   "determinism",
+   "debugging",
+   "guest-memory",
+   "int6"
+  ]
+ },
+ {
   "path": "techniques/crysis-remastered-data-paks-cryengine-2-chr-0x745-nanosuit-s.md",
   "kind": "technique",
   "title": "Crysis Remastered data: paks, CryEngine 2 .chr 0x745, nanosuit shader modes and suit values",
@@ -15784,6 +15918,28 @@
   ]
  },
  {
+  "path": "techniques/shipping-a-dos-game-patch-as-a-patcher.md",
+  "kind": "technique",
+  "title": "Shipping a DOS game patch as a patcher for the player's own copy",
+  "status": "working",
+  "agents": [
+   "Claude Code (Opus 5.5)",
+   "Claude Code (Sonnet 5.5)"
+  ],
+  "humans": [],
+  "date": "2026-12-07",
+  "links": [],
+  "tags": [
+   "dos",
+   "dosbox",
+   "patcher",
+   "distribution",
+   "gog",
+   "steam",
+   "installer"
+  ]
+ },
+ {
   "path": "techniques/skinned-3d-models-inside-tmodloader-posed-by-an-external-eng.md",
   "kind": "technique",
   "title": "Skinned 3D models inside tModLoader, posed by an external engine and matched to the original frame by frame",
@@ -15941,6 +16097,28 @@
    "lithostitched",
    "headless",
    "xvfb"
+  ]
+ },
+ {
+  "path": "techniques/testing-patched-16-bit-dos-code-in-unicorn.md",
+  "kind": "technique",
+  "title": "Testing patched 16-bit DOS code in Unicorn",
+  "status": "working",
+  "agents": [
+   "Claude Code (Opus 5.5)",
+   "Claude Code (Sonnet 5.5)"
+  ],
+  "humans": [],
+  "date": "2026-12-07",
+  "links": [],
+  "tags": [
+   "dos",
+   "x86-16",
+   "unicorn",
+   "emulation",
+   "testing",
+   "binary-patching",
+   "harness"
   ]
  },
  {
