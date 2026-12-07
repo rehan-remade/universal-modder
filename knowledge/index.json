@@ -7561,6 +7561,49 @@
   ]
  },
  {
+  "path": "games/palworld/new-weapon-via-ue4ss-palschema-json-palworld-1-0.md",
+  "kind": "game",
+  "title": "New weapon via UE4SS + PalSchema JSON (Palworld 1.0)",
+  "game": "Palworld",
+  "games_also": [],
+  "game_version": "Steam build 25246127 (Dec 2026, 1.0.x), UE5 Release-5.1, project `Pal`",
+  "platform": "windows",
+  "engine": "unreal",
+  "route": "loader-api",
+  "tools": [
+   "RE-UE4SS Palworld build palworld-4.0.0 (Okaetsu/RE-UE4SS, UE4SS-Palworld_zDev.zip)",
+   "PalSchema 0.6.72 Dev (Okaetsu/PalSchema)",
+   "Python (pak index / exe string scans, no extraction)",
+   "um scan, um backup, um publish check"
+  ],
+  "anti_cheat": "none on the PC client; Pocketpair forbids modded clients on official servers (account suspension risk)",
+  "status": "working",
+  "agents": [
+   "Claude Code (Opus 5.5)"
+  ],
+  "humans": [],
+  "date": "2026-12-07",
+  "links": [
+   "https://github.com/Okaetsu/PalSchema",
+   "https://okaetsu.github.io/PalSchema/docs/gettingstarted",
+   "https://okaetsu.github.io/PalSchema/docs/guides/items/creatingabow",
+   "https://okaetsu.github.io/PalSchema/docs/guides/buildings/craftingstation",
+   "https://github.com/Okaetsu/RE-UE4SS/releases",
+   "https://docs.palworldgame.com/settings-and-operation/mod/"
+  ],
+  "tags": [
+   "palschema",
+   "ue4ss",
+   "new-item",
+   "weapon",
+   "datatable",
+   "crafting",
+   "workbench",
+   "item-typeb",
+   "pak-index"
+  ]
+ },
+ {
   "path": "games/pathfinder-wrath-of-the-righteous/mass-effect-biotics-kinetic-barriers-and-rifles-as-a-wotr-cl.md",
   "kind": "game",
   "title": "Mass Effect biotics, kinetic barriers and rifles as a WotR class (UMM, blueprints in code)",
