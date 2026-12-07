@@ -139,7 +139,7 @@ Reading a module from the EXE on every swap costs a DOS open, seek, read and clo
   Restore the vector only while int 21h still points at your hook; other functions (including 4B03h overlay loads by
   the sound drivers) pass straight through. This game's own handovers to its intro and ending programs don't call
   4B00h: its run-time loads the next program with 4B03h (gotcha 5), so the 4B00h test never fires for them and the
-  block isn't freed at a handover. A fix was planned when that was found (2026-11-07).
+  block isn't freed at a handover. The fix was built later: see "Later findings" below.
 - Costs here: conventional memory 0, a few hundred bytes of manager code, 43 KB of XMS.
 - Two risks the design leaves open (reasoned from the design, neither observed or tested in game):
   - an abnormal end that does not come through the int 21h vector (a DOS Ctrl+Break or critical-error abort can
@@ -183,6 +183,24 @@ RTLink note (stray 67h forms run fine in DOSBox and aren't valid on an 8086 or 2
   fallbacks; the body loads only when a move onto an empty colony happens). Never make a transient bigger than
   the largest one, which sizes the transient slots; leave code that unmerged branches touch for after they merge.
   Here three moves gave 0x6D paragraphs of resident room and 0x253 bytes of the start-up window.
+
+## Later findings: handovers, limits and more room
+
+Entries with no tag were observed (in the bytes, in an emulator or in the running game, as the project's records say). *(derived)* means worked out from reading code or data and not seen in play; *(inferred)* is reasoning that was not confirmed. The entries were collected from the project's work log and were not each re-checked against the executable when this note was written.
+
+- If a patched game claims all upper memory, run-time UMB allocation by later code is impossible: allocate code + module area in one int 21h 48h call at start-up.
+- To cache the file range in XMS, copy through the (still empty) transient slots in chunks; the EXE's odd length leaves one pad byte past the end to exclude when comparing.
+- The overlay manager writes DOS's original int 21h vector straight back before an exec, bypassing hooks installed later, so an XMS block "freed at exec" leaks across the game's program handovers. The fix planned in gotcha 5 was built: at the next instance's start-up, find upper blocks of the same PSP, read the old handle there and free it; treat AX=4B03h over the own PSP+10h as exit.
+- Options measured or rejected for more conventional memory: the overlay page cache has a floor (thrashes below it, so the "no slowdown" result for small cuts does not scale), loading sprites on demand shows, and DOSBox 0.74 reports no HMA.
+- Upper-memory accounting must include both transient slots, the image start at the lowest reserved block and the state blocks; the two slots need only the sum of the two largest transients; boot-only tables can load past the image end under the module area.
+- Cheap wins: move one-shot start-up code into a transient module; make residents with tiny state transient; shrink the biggest transient (it sizes a slot); move state blocks (reached through one segment word) to conventional memory; keep large string tables in XMS.
+- With a limited number of swap slots a nested call can be refused: a per-frame hook in a swappable module failed under soak, and a round check run inside a transient made every founding hook a refused third level. Keep per-frame hooks and long-running outer calls resident.
+- A shared hook dispatcher table shrinks by sorting entries into buckets with a small index (each entry loses its bucket word); the freed window held 16 more module-directory entries.
+- DOSBox Staging 0.83's built-in DOS mouse driver takes 0x31 paragraphs at the bottom of the UMB (D000), so a UMB-hungry patch gets a higher block: here the EMS-emulation install needing a 16 KB aligned buffer failed by 0x26 paragraphs and digitised effects went silent (0.74 had 0xB spare).
+- DOSBox Staging's UMB is 0x1FCE paragraphs (it places a mouse block there) against 0x1FFF in 0.74, so a layout filling 0.74's UMB leaves Staging without room for the 16 KB DMA buffer and no digitised effects.
+- Move cold code out of resident upper memory in three ways that worked: rules into a transient module with a resident pre-test per site; a start-up gate template (10 bytes per gate) replaced by a 2-byte hook-offset table that fix-up expands (0x3F9 to 0x1A6 bytes of boot area); report text and dialogs into modules. Moving a cold gated hook onto the shared dispatcher trades a 10-byte gate for a 12-byte table entry and about 12 instructions per entry on every dispatched call.
+- A third level of transient nesting happens in practice (message box inside a check inside a module; replay code called inside two modules) and silently refuses the module (fallback = original behaviour). Move code out of the module or keep recorder code outside the module system.
+- XMS block can hold more than module images: popup save-under buffer, fog "changed while unseen" list, song file names.
 
 ## Not verified
 - DOSBox Staging and DOSBox-X UMB ranges come from their source, not a measurement (neither was installed); the

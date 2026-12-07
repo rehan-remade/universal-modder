@@ -39,7 +39,7 @@ tags: [dosbox, dos, automation, testing, background-input, postmessage, parallel
   window is in the foreground). `windib` reads ordinary window messages, so posted ones reach the game.
 - Post `WM_KEYDOWN`/`WM_KEYUP` (and `WM_SYSKEYDOWN` with Alt) to DOSBox's window with `PostMessage`, about 80 ms
   between down and up (shorter than a frame and the game misses it), and set the extended-key bit for arrows,
-  Ins/Del/Home/End/PgUp/PgDn. Before input, post `WM_ACTIVATE` (wParam 1) to DOSBox only: SDL drops input while
+  Ins, Del, Home, End, PgUp and PgDn. Before input, post `WM_ACTIVATE` (wParam 1) to DOSBox only: SDL drops input while
   it thinks it is inactive, and the real focus never moves.
 - Mouse: `autolock=false` in `[sdl]` (otherwise DOSBox drops mouse motion until the mouse is locked). Post
   `WM_MOUSEMOVE` in a few small steps, then button down/up at the target, in client coordinates scaled from
@@ -275,6 +275,55 @@ That conf only works while the game starts without upper memory. When this proje
 (DOSBox 0.74 gives one only with `xms=true`), the stress conf was dropped; the overlay rules are now checked by an
 emulated test of every call site, and long soak runs (40 turns) look for rare crashes instead. Run the unpatched
 EXE with `umb=false` when you compare original and patched (see the upper memory note, gotcha 6).
+
+## Later findings: DOSBox Staging, menus, test data
+
+Entries with no tag were observed (in the bytes, in an emulator or in the running game, as the project's records say). *(derived)* means worked out from reading code or data and not seen in play; *(inferred)* is reasoning that was not confirmed. The entries were collected from the project's work log and were not each re-checked against the executable when this note was written.
+
+- A test that treats "quit to DOS" as game over hides a crash: assert the real end state (score screen, HALLFAME.DAT).
+- A random-outcome bug path (attacker loses) needs its own test case that forces the loss (heavy defender, retry with a shifted clock); otherwise it only fails flakily.
+- A test of consecutive player attacks cannot show the RNG bug (attacks seconds apart are only weakly correlated); verify RNG changes by emulating the game's randomize/random with a faked BIOS tick at 0040:006C.
+- Moving the guest BIOS tick count right before the action had no effect on the outcome (outcomes still followed the wall clock in about 11-minute windows); only a shift at the title screen before loading changed them.
+- Diagnosing an AI-turn hang: keep every autosave in long all-AI runs, reload the save, sample CS:IP from DOSBox (time concentrated in the overlay manager is just stub-call cost, not memory pressure), read the manager's return-record stack (110D:[3952], 10-byte ip/cs/overlay/slot/segment) for the call chain, then sample the stuck function's frame. A frozen RNG word shows no rolls are being made.
+- Click "End of Turn" only after the text has changed blink phase twice (the game is then in its input loop); stale non-blinking text stays on screen while the turn ends (about 6 s under load).
+- A menu item stays drawn while a loaded game opens the next box, so an early retry click lands on the new box and removes its highlight; choose dialog rows by the highlight bar and verify the effect, and retry item clicks only after about 10 s.
+- Fallback when a menu hotkey is ignored: click the menu-bar title (safe with a unit waiting).
+- DOSBox names Ctrl+F5 captures after the running program (e.g. opening_NNN.png under a launcher chain), so a harness matching only the game EXE's name waits for the capture timeout on every frame.
+- Lost menu clicks can be detected from guest RAM: while a pull-down menu waits, DS:2D28/2D2A hold its size and DS:2D2E its saved background; a taken click clears DS:2D2E within one poll (13-16 ms) before the menu erases. Hold the button 0.25 s and repeat only if all are unchanged. Probable cause of swallowed clicks: DOSBox delivering down and up together after being descheduled (not proven).
+- Compare only the clicked menu row to detect reaction: ocean animation around a menu looks like a change.
+- Colony screen driving: hammer button (309,167) opens production, CHANGE (285,142) the build list. Dragging a colonist out of the colony could not be automated.
+- Hang hunting: make a stress scenario (all tribes at war with maximal alarm, braves with goto orders at colonies), play many turns on both EXEs, and on a stall keep CS:IP samples, guest RAM and a screenshot; also list every tick-wait loop in the code to find which could stick. Timer ISR: int 8 reprogrammed to about 609 Hz (PIT 0x7A8), game ticks DS:92E8 every 5th tick.
+- DOSBox 0.74 starts the guest clock from host local time and honours TZ; within an hour of midnight a tick-shift helper that only moves forward refuses, so all retries replay one roll (set TZ 6 h back after 22:00).
+- Searching guest RAM for a message text can hit the unsubstituted GAME.TXT template first (its address moves between builds); check all matches and keep the substituted ones.
+- Build starting states by editing .SAV files (mark one-time intro events seen, name the New World, turn hints off, fast slide, hide AI moves) instead of playing to them.
+- For repeatable combat tests turn the End-of-Turn option on: otherwise a stray Enter ends the turn and the AI counter-attacks before the save, skewing results.
+- Bisect a crash with partial builds (apply only a subset of patch entries) to find the offending hook; with non-deterministic crashes single runs only suggest.
+- With the same overlay, deleting a missing file logs a "failed to move to temp file before delete" warning; check existence first.
+- An Esc sent during the "Loading Game..." banner stays buffered and quits at the title menu (DOSBox just closes): rate-limit skip keys and send none on dark, DOS or banner frames.
+- Retrying the screenshot hotkey Ctrl+F5 can reach the game as a bare F5, so do not blindly retry. *(inferred)*
+- Dropped clicks under load: wait for the expected guest byte and click again only after about 3 s; a 0.25 s press counts as a drag on the colony screen (extends gotcha 28).
+- Drag paths that cross a hot area can trigger it and end the drag; route via a safe point. Also test quick drags where the release arrives before the next poll.
+- Editing unit positions in memory or saves must also update the MASK unit bit (01h, plane at DS:0160) and the square-owner map, else the game shows "Unit Flags Error (x, y)".
+- A save loader that stops at an unknown or wrong-length appended chunk silently drops everything after it: write chunks in the game's order and skip by length.
+- Random events change expected numbers between builds (a Founding Father elected mid-test): preset the next father and derive world-dependent expectations from the save.
+- Soak guard: fail when no new autosave for 300 s, a crash record or text-mode error screen appears, or DOSBox is gone; collect screenshot, memory and autosaves, then kill only your own process (pid and creation time). A hung run had held a machine for hours.
+- AI work needs a batch bench: all-AI games from fixed start saves over seeds and levels; with no human there is no End Turn at which to seed, an idle human without colonies loses at 1600, and one wiped-out power moves a level mean about 12 % (extends gotcha 35). Long AI games also expose hangs the suites miss.
+- World generation for a new game takes 11.6 s at fixed 40000 cycles, 46.8 s at GOG's 10000, about 2 s at max.
+- DOSBox Staging 0.83 can be driven for tests: muted, never focused, with --noprimaryconf --nolocalconf, window found by class for its own PID, PrintWindow grab; an unfocused Staging game has to be driven by keyboard. Staging runs with different load base (0x1A30 vs 0x1A20) and exposes bugs 0.74 does not.
+- In-game test dialog clicks can be flushed by a popup reopening; re-send when guest state shows no change.
+- Intro "is running" checks must sample over several seconds because the intro fades through black frames.
+- Staging: use software output (texturenb) because PrintWindow returns black frames with OpenGL/Direct3D once the monitor idles off; at 150% display scale posted clicks miss, end turns with Enter; start DPI-unaware and read exact 3x3 blocks; start with --noprimaryconf --nolocalconf.
+- Off-screen DOSBox windows capture blank; DOSBox ignores a minimised start (about 0.6 s visible), make it layered alpha 0 + click-through; a kill-on-close job object held by the test cleans up DOSBox; sweep must compare process creation times.
+- Give every instance its own TEMP, working and profile folders; DOSBox 0.74 takes its user folder from the shell known folder, not the environment (but writes nothing there with -conf). A PermissionError on a swapped heartbeat file must not be read as a test failure by an "Error"-line scanner.
+- A second click on End of Turn or double Space puts the game into view mode (DS:5390 = 1) and looks like a hang.
+- All-AI benchmark without observer code: set the human power's control byte to AI in a save; it still stops at End of Turn and boxes are answered by default, but rules keyed on the human nation (not the control byte) still help it, so exclude it from comparisons. 450-660 s per game to 1600 (108 turns); seed spread per power is large.
+- Guest RAM and registers differ per DOSBox build: GOG 0.74-2.1 (32-bit) guest 0 at region +0x20, registers at Segs+0xE0; Staging 0.83 (64-bit) guest 0 at +0x60, its List of Lists is not at 0080:0026 (scan for the first MCB), registers at Segs-0x118 (found by sampling), VICEROY.EXE kept open for writing, the main window is the log console, and OpenGL/texture outputs give a black PrintWindow unless in front. Staging also delivers externally posted input only partly (posted mouse dropped).
+- gotcha 43 recorder: also a guard in the timer ISR (0A29:000B, about 609 Hz) that compares known code words, heals them, counts and records the interrupted CS:IP and stack.
+- Staging window is class SDL_app, may be recreated on mode changes; audio can be kept running but silent (mixer 0 plus SDL dummy driver) when testing sound paths.
+- Telling lost from slow menu clicks by the game's own menu words in RAM; compare only the item's row since the map around animates.
+- A message box can vanish while you "steady" the frame; only press Enter if the steadied frame is still a box (Enter on the map ends the turn). A click outside a menu's rows removes the highlight so the next Down selects the first option (here "Never!" on Declare Independence).
+- Staging's built-in mouse driver defaults to no CuteMouse wheel API; set `dos_mouse_driver_model = wheel`. DOSBox 0.74 has no wheel. Posted wheel messages do not reach a background window. *(derived)*
+- Random AI behaviour makes in-game tests flaky when the scenario has too few subjects (three colonists gave about 28 % success, eight about 75 % per try); put more subjects in the scenario and retry from reload.
 
 ## Not verified
 Only DOSBox 0.74-2 (SDL 1.2) on Windows 11, driving one game. DOSBox Staging and DOSBox-X's SDL2 builds have no

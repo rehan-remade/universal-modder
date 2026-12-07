@@ -177,6 +177,77 @@ same bug fails every time.
   project dropped the stress conf then (2026-10-27) and relies on the emulated call-target test over every site and
   gate, plus long soak runs: a 40-turn soak found the 1-in-15 crash of gotcha 10 that the normal suite had missed.
 
+## Later findings: hooks, return vectors, room in the EXE
+
+Entries with no tag were observed (in the bytes, in an emulator or in the running game, as the project's records say). *(derived)* means worked out from reading code or data and not seen in play; *(inferred)* is reasoning that was not confirmed. The entries were collected from the project's work log and were not each re-checked against the executable when this note was written.
+
+- To call new code, retargeting an existing far call (whose segment word already has an MZ relocation) is the cheapest hook and works through the manager's stub; negative-control by pointing it at a stub that returns 0.
+- An alternative hook point is the far jump inside a resident manager trampoline: a literal new-segment trampoline at two turn-loop overlay sites misbehaved (turns ended / exit to DOS, cause not found), hooking the resident trampoline's ljmp worked.
+- The manager's first-call classification accepts: the call target being the stub's lcall to the vector itself, or reaching it via one near call / lcall followed by jmp far steps; callers using `call far cs:[ptr]` or `[bx]` are decoded too (routines at 110D:2FD2 and 110D:3254, file 0x164A2 / 0x16724). *(derived)*
+- Overlay far calls can be re-aimed to new code by editing the offset AND segment words; the segment word keeps its overlay relocation. A near call/thunk in an overlay is not a vectored call, so pass the id in a register to a nearby relocated lcall and hook that instead.
+- Growing inserted code can move DGROUP over an emulator harness's hard-coded overlay load address, so tests run zeroed code; place emulated pages above DS computed from the EXE.
+- A near helper wrapped around `call far cs:[ptr]` shifts the callee's stack arguments by the near return address; pop it into a variable first.
+- Hooking a menu-building routine, check which add call is which: the neighbouring call added a different item and swapped the ids (J disbanded the unit). Orders pull-down lists only enabled items (add at file 0x726BB = Disband, 0x7269F = Dump Cargo).
+- Sizing check: a "max length" sanity cap in the mod's own loader (0x2000 bytes for the extension block) silently refused newer blocks when data grew.
+- The game's popup API needs SS = DS for the message key (copy it to the stack); at run time the program path is found through PSP:2Ch's environment block.
+- Overlay jump-table entries (near call + ljmp) are not VM-vectored; an ljmp hook there is rejected by the manager's rules; hook the routine entry with a data-pointer helper or a real lcall instead.
+- To save gates, call helpers with `call far [DS:ptr]` followed by a selector byte; use one-byte opcodes as selector values or disassembly-based tools miscount following bytes.
+- A hook that tells callers apart by its return IP works emulated but fails in game: the manager's return thunk replaces the return IP; use stack distance to the caller's frame instead.
+- How the stray write was found: dump guest RAM at each message box to see which low DGROUP bytes changed, then a tracer build that checks DS:0000-0041 at extra call sites to narrow it to one loop iteration.
+- Editing any byte of an instruction that another patch's address-rewrite pass targets makes that pass silently drop its word; check patch overlap at build time.
+- Literal `lcall DGROUPseg:off` into new code crashes once code is moved to a UMB; every cross-block call must go through the generator's fix-up forms.
+- Keystone turns `push 0x58` into the imm16 form; force the imm8 opcode (6A) when size matters.
+- When the new code segment runs out of 64 KB, offsets below the segment's start (unused address space) can hold more code in the same segment; near calls and the dispatcher keep working. The only ambiguity is a near target whose offset number also exists in conventional code at the same offsets, so the linker must be told which is meant.
+- Size-neutral chaining: a later feature can attach to an earlier hook by replacing one instruction in it with a near call that performs that instruction plus its own work, avoiding a new gate.
+- A resident register-called routine with only a near return (explore_map_square) can be reached from far code by a far jump after pushing a near return that points at a `retf` in the same segment.
+- Keystone takes `.` from the start of the source, so absolute near targets must be made relative to the piece's origin before assembling.
+- A tool that finds patch sites by scanning must skip switch jump tables (decoded as instructions they become false sites; here one dead hotkey) and must check far-pointer variables, local arrays sized by a count, and `imul` multiples of record strides separately.
+- Generators that all read and rewrite one patch file must lock it: two concurrent runs gave JSON errors or exit 0 with silently different bytes.
+- A hook that adjusts its far return address must handle the manager's return vector: for a vectored call the stack slot can hold 110D:1554, with the true address in the top 10-byte return record (record pointer at 110D:3952, hooked slot named at 110D:395C). Adding the offset to 1554 landed in the manager's error text (invalid opcode) only in long all-AI games. If the slot holds the vector and 395C names that slot, edit the record's IP; raw far calls never see the vector.
+- The same vector breaks hooks that identify their caller by return IP or by the bytes after the call, also in ordinary gated hooks, not only the dispatcher (extends gotcha 12). Tell sites apart by argument values, by the stack distance between caller BP and hook BP, or resolve the vector first.
+- Calling the game's overlay stubs from a hook with the game's own BP can mislead the manager: it walks the BP chain for the first frame returning into the current overlay, vectored the wrong return and left the hook's site unprotected, so after a later swap it returned into foreign code. Make stub calls with BP pointing at a frame whose far return is the hook site. The crash depended on memory layout.
+- evm0012 also arises indirectly: a hook reached by a raw far call from an overlay calls a resident routine that itself calls an overlay function through its vector. It shows only when that overlay happens to be swapped out (turn 71 of a real game). Such sites need a vectored entry even if the hook "only calls resident code" (extends gotchas 19/20).
+- A module run from an unvectored dispatcher may safely call resident entry points (not overlay stubs) and can extend a popup by linking items into the popup structure itself; the handler needs its own BP frame whose return is the site.
+- Several sites can share one trampoline and gate: the hook tells them apart by return offset mod 16 plus a few following bytes, or by a marker value pushed on the stack. Adding a site can create a key collision, so check keys at build time.
+- The overlay manager leaves the near address 155Dh below the caller's stack after each overlay return: a crash with BP = 155D means an epilogue popped from a stack that was off by words. A cheap check (BP below SP) at the manager's stubs 110D:0E54, 1343 and 1554 records occurrences.
+- Overlay code that reads its own bytes (a table placed inside a page) must compute the address position-independently (call next, pop); a CS offset derived from the file offset passed in the emulator and failed in game.
+- Check every in-place edit ends on an original instruction boundary: an edit one byte too long left the tail of a compare that executed as a write through FS = 0 into low memory on every goods drag, silently for many releases. A static check over all patch entries takes about a second.
+- Before rewriting a block, search for jumps into it from outside: a neighbouring switch case jumped into the old block's tail and the build hung at End of Turn only in colonies with a building expert.
+- A hook that returns flags to a following conditional jump is broken by any stack adjustment placed after it: the clobbered ZF made every human turn run as "resumed from load" (crashes and quits to DOS).
+- Ways to find bytes in place: strcpy returns the destination in AX; a pending stack cleanup can be dropped before LEAVE; jump over overlay-relocated segment words and leave them where they are; reuse a nearby relocated far call by jumping to it.
+- Dead room found in VICEROY: far_move's debug view, plan_move's debug traces whose flag is never set, an unreached menu-colour routine in overlay 10 (0x45AE4-0x45BE7), and in resident memory the texts of overlay-manager errors that cannot occur (with ems=false: evm0009's handler and text at 110D:4464-44DA; also parts of evm0001-0003, 0006, 0015, 0018, 0020, 0022).
+- Fill dead bytes after a jumped-over relocated word with INT3, not NOP, and make opcode / relocation scanners skip data runs and module headers: size words and tables decode as bogus 386 instructions or DS references.
+- Keystone 16-bit also emits 386 forms for out-of-range conditional jumps and for push -1 (besides gotchas 15/17); rewrite them and scan every image with Capstone for 66h / 67h / 0Fh. An out-of-range LOOP assembled silently wrong.
+- To find upper-memory room: trim unused slack in code blocks, make one-shot start-up code a transient module, and read large palettes into a stack buffer instead of module data (0x300 bytes).
+- A table-address rewrite pass misclassified the RNG's increment low word (0x103EA) as an address and changed it, silently changing every map and roll. Audit each rewritten constant; compare RNG output with the original.
+- Widening a per-nation bit table: an 8-bit rotate (set_visible, 0x7002) wraps tribe ids 12-19 onto European power bits, showing natives through fog. Bounds-check ids before bit ops when raising nation counts.
+- Raising a hard table size: every per-square table must follow (a 58x72-sized bitmap with a stack after it looped forever on 70x90 maps, found by sampling CS:IP inside the hung transient module).
+- Reserved or dummy table rows must have no "previous level" link, or a walk such as base_building (0x975A) loops forever when a random pick lands on one.
+- Rewriting a function with an internal shared tail: a jump from elsewhere into the tail (0xA1C4 into compute_colonist_yield) hung End of Turn until a copy of the tail was provided; check incoming jumps, not just calls.
+- A hook on a function's early-exit branch through a shared dispatcher stopped the game (evm0012): handlers that reach VM vectors need a real trampoline (repeat of gotchas 19/20; also 's founding prompt failed whatever BP frame it used).
+- A `loop` whose target is farther than 128 bytes was silently mis-assembled by Keystone (symptom: loop ran off its table); use dec cx + jnz.
+- When a size limit of a table-driven allocation check fails only in game: dialog lists, menu arenas and sprite pools have hard caps ("PopupBoundaries", "NoMoreHeap in <ViceroyMenu>", "SpriteZoneMemory") that appear at start-up or first open; test them in game after adding rows or frames.
+- Overlay code that reads its own data bytes by fixed address works in emulation but not in the real VM (overlays are not loaded at those addresses): use call/pop.
+- Keystone 0.9.2 about 1 call in 600 (heap dependent) assembles a whole source reading decimal literals as hex, and can raise spurious range errors; verify with a canary and retry (wrapper).
+- A static scanner for data-access sites must include SI/DI-based reads (skipping them left some readers unpatched).
+- VICEROY's VM manager: EMS detection needs EMMXXXX0 and version >= 3.2 (resident 110D:4C83), XMS 110D:4CE3; it uses either only as a second-level page cache of 0x20, so ems=false costs nothing (48 bytes more conventional memory, 20-turn times equal). The first-level pool cap is one of three $$VMTAB words (+14h EMS, +20h XMS, +1Ch neither).
+- The CRT near heap is a usable source of DGROUP room when DGROUP is full: measured peak only 584 bytes (two argv/env blocks plus one 512-byte stdio buffer; near malloc is called only by the C runtime), arena never above DS:E000, so ~7 KB could be taken and the heap start moved up; the region needs the start-up zero fill extended and initialised data cannot move there without init code. The runtime must also be forced to take the full 64 KB DGROUP block (a branch capped it at the VM manager's extent).
+- Mass table relocation / constant widening method: a linear Capstone disassembly split at function prologues, local value-flow inference of "this register is a nation", every site recorded with field offset and a rule in N; verify that applying the rules with the original N rebuilds the original EXE byte for byte. Switch jump tables inside code segments decode as instructions and produce false sites (one broke the Reports menu: Alt+R did nothing).
+- Module manager nesting limit bit the game: a call into a third transient (from a hook running while another transient's call was in progress) was refused and every attitude score silently read as 0; share the state block directly instead.
+- To reach tiny data helpers from many in-place sites without gates or relocations, call through a far pointer in DGROUP (call far [ds:ptr] + a selector byte); safe only for helpers that never call game code that can swap overlays.
+- When an in-place scanner rewrites compiled table reads, cover every register form the compiler emitted, and keep a fall-back that runs the original instruction when the loadable code is unavailable.
+- When growing a per-entity table, check the record stride stays under 7Fh (disp8 / imm8 imul) and classify every unreviewed compare against the count, not only the obvious loops.
+- A popup opened from a modal screen's click handler reached by raw far call crashes; defer with a flag and open from the screen's input loop. | note: covered gotcha 19
+- A hook dispatcher keyed on bytes after the call site breaks when another card rewrites those bytes: a report silently showed the old screen. Rewrite the neighbouring bytes to match or re-key, and test every keyed site. *(derived)*
+- Dispatcher cost: bucketing the site table by key nibble (17-word index) shrank entries and lookup.
+- An address-rewriting pass over "table references" also rewrote the C rand() additive constant (looks like a table offset, at 0x103E9); random numbers changed silently. Relocation passes need a review of immediates that merely look like addresses. *(derived)*
+- A byte patch to a resident relocated far call can reuse the relocated segment word as the target of a new call or as a dummy immediate, saving a relocation slot.
+- Rewriting a leaf function or compacting a block in place (folding duplicated code into a subroutine, using dead padding and unused routines) is the cheapest source of room: no hook, no memory. | note: partly covered gotcha 21
+- RTLink's own evmNNNN message texts that cannot occur in your setup are resident code/data caves (here for EMS-only messages with EMS off): no memory, gate or relocation cost. Keep the "evmNNNN:" prefixes.
+- An overlay function that ends with `leave` drops pushed argument bytes, which allows removing the `add sp` to gain bytes.
+- Two programs, one technique: patching a non-overlay MSC EXE (MAPEDIT) by inserting one new segment before DGROUP: shift every relocation >= DGROUP, move DGROUP entries, fix SS, rewrite the relocation table (header may grow), drop the NB02 block; entry jump table, retarget/hook/bytes site kinds.
+- When the page-cache cap has been cut as far as possible, pay further conventional memory costs from a freed large transient allocation; guard with a measured lowest-point test in the heaviest scenarios (war landing, native greeting).
+
 ## Not verified
 Only VICEROY.EXE (MSC 6.0 + .RTLink/Plus 6.10). The Keystone behaviour (gotchas 13-15 and 17) was seen with Keystone
 0.9.2 only. A small re-test with PyPI's keystone-engine 0.9.2 on Linux reproduced the `;` hang, the radix-16 errors,
@@ -184,7 +255,7 @@ and the 66h and 67h forms, but not all of gotcha 15: `leave` came out as a corre
 newline was kept, the labels `out` and `eb0` assembled, and a near `jmp` past -8000h came out as `66 E9` with a 4-byte
 displacement rather than dropped. Those may need a particular source. What the 67h forms would do on an 8086 or 286
 was not tried (no such CPU or emulator was run). The return-vector record layout (dispatcher section) was read from
-this manager and confirmed in game on it only. Gotcha 22's fix is planned, not built. eb4x's doc finds the VM
+this manager and confirmed in game on it only. Gotcha 22's pause was built later (the driver answers "still playing" so the music picker waits). eb4x's doc finds the VM
 manager's routine bodies byte-identical across the games it covers (only their offsets move), so the trampoline rule
 should carry over, but run the emulated call test on your own binary before trusting it. The call-target rule, the
 BP-chain walk and the page-pool startup were read from VICEROY's manager and its error messages; eb4x's doc doesn't
