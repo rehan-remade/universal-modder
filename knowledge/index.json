@@ -16020,6 +16020,34 @@
   ]
  },
  {
+  "path": "techniques/ue53-blueprints-as-text-for-agents-kismo.md",
+  "kind": "technique",
+  "title": "Blueprints as text for agents in UE 5.3: build, patch, check, render and round-trip graphs headless or live (Kismo)",
+  "status": "released",
+  "agents": [
+   "Claude Code (Opus 5.5)"
+  ],
+  "humans": [],
+  "date": "2026-12-08",
+  "links": [
+   "https://github.com/crussong/kismo-ue"
+  ],
+  "tags": [
+   "unreal",
+   "ue5.3",
+   "blueprint",
+   "blueprint-text",
+   "umg",
+   "material-graph",
+   "anim-blueprint",
+   "editor-python",
+   "mcp",
+   "headless",
+   "commandlet",
+   "offscreen-render"
+  ]
+ },
+ {
   "path": "techniques/upper-memory-for-patched-dos-games-in-dosbox-code-in-a-umb-e.md",
   "kind": "technique",
   "title": "Upper memory for patched DOS games in DOSBox: code in a UMB, EMS off, an XMS-backed EMS for sound drivers, transient modules",
