@@ -5,6 +5,11 @@
       "type": "streamable-http",
       "url": "https://mcp.fal.ai/mcp",
       "headers": { "Authorization": "Bearer ${FAL_KEY}" }
+    },
+    "floo": {
+      "type": "streamable-http",
+      "url": "https://api.getfloo.com/mcp",
+      "headers": { "Authorization": "Bearer ${FLOO_KEY}" }
     }
   }
 }
