@@ -1,0 +1,176 @@
+"""Hero art with Ideogram 4.6 on the FL box - for images where a word must read.
+
+The model is 9.3B on a single-stream DiT with a Qwen3-VL text encoder. Only one
+machine here can run it: FL's 4070 Ti Super (Ada, 16 GB). The P100s are Pascal -
+no bf16, no fp8 - and 13.3 GB of nf4 weights will not fit a 12 GB card. It also
+wants the card to itself: Strata holds ~14 GiB of 16, so the two are exclusive.
+
+So this group is a thin remote client. It checks the FL box is free, renders
+there, and copies the PNG back.
+
+    um ideogram check
+    um ideogram hero --prompt "a wooden shop sign reading HOMEWARD" --out sign.png
+    um ideogram edit --reference icon.png --prompt "recolour the body green" --out green.png
+
+Use it for **portal thumbnails, logos and signage** - anything where a word has
+to be legible. Measured 2026-12-10 at 768x768: 630 s for text-to-image, 1532 s
+for an edit, and the lettering was correct. Do not use it for 96x96 overlays or
+sprite sheets: it re-renders rather than masks (an object nobody mentioned
+vanished in the recolour test), and it does not emit sprite-sized RGBA. For
+those, use `um comfy` with a style LoRA.
+
+Environment:
+    UM_IDEOGRAM_HOST   ssh host for the GPU box (default: fl)
+    UM_IDEOGRAM_ROOT   install root there (default: D:\\AI\\ideogram)
+    UM_IDEOGRAM_TIMEOUT  seconds per render (default: 3600)
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+HELP = __doc__
+
+HOST = os.environ.get("UM_IDEOGRAM_HOST", "fl")
+ROOT = os.environ.get("UM_IDEOGRAM_ROOT", r"D:\AI\ideogram")
+TIMEOUT = float(os.environ.get("UM_IDEOGRAM_TIMEOUT", "3600"))
+
+
+def _ps(script: str) -> str:
+    """Run PowerShell on the remote host without fighting shell quoting.
+
+    ssh passes the command through cmd.exe, which mangles quoted arguments; an
+    encoded script is one opaque token and works every time.
+    """
+    blob = base64.b64encode(script.replace("\r", "").encode("utf-16-le")).decode()
+    return blob
+
+
+def remote(script: str, check: bool = True) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["ssh", "-o", "BatchMode=yes", "-o", "ServerAliveInterval=30", HOST,
+         f'powershell -NoProfile -EncodedCommand {_ps(script)}'],
+        text=True, capture_output=True, timeout=TIMEOUT, check=False,
+    )
+
+
+def check_ready(as_json: bool = False):
+    script = f"""
+$py = '{ROOT}\\.venv\\Scripts\\python.exe'
+$w  = '{ROOT}\\weights-nf4'
+$t  = Join-Path $env:USERPROFILE '.hf-token'
+$used = (nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits) -replace '[^0-9]',''
+$out = [ordered]@{{
+  python = test-path $py
+  weights = test-path $w
+  token  = test-path $t
+  gpu_used_mib = [int]$used
+}}
+$out | ConvertTo-Json -Compress
+"""
+    r = remote(script)
+    if r.returncode != 0:
+        raise SystemExit(f"cannot reach {HOST}: {r.stderr.strip()[:200]}")
+    info = json.loads(r.stdout.strip().splitlines()[-1])
+    info["free_enough"] = info["gpu_used_mib"] < 2000
+    info["host"] = HOST
+    if as_json:
+        print(json.dumps(info, indent=2))
+        return info
+    print(f"host      {HOST}")
+    print(f"python    {'ok' if info['python'] else 'MISSING'}")
+    print(f"weights   {'ok' if info['weights'] else 'MISSING'}")
+    print(f"token     {'ok' if info['token'] else 'MISSING'}")
+    print(f"vram      {info['gpu_used_mib']} MiB in use")
+    if not info["free_enough"]:
+        print("card busy - Strata probably holds it. Stop it on FL first:")
+        print("  Get-Process strata | Stop-Process -Force   (restart from the desktop menu)")
+    return info
+
+
+def render(prompt: str, out: Path, reference: Path | None, size: int, magic: bool,
+           seed: int | None, timeout: float | None):
+    info = check_ready()
+    if not (info["python"] and info["weights"] and info["token"]):
+        raise SystemExit("FL is not ready; see the report above")
+    if not info["free_enough"]:
+        raise SystemExit("FL's card is in use; stop Strata before rendering")
+
+    remote_out = f"{ROOT}\\out\\{out.stem}.png"
+    ref_arg = ""
+    if reference:
+        remote_ref = f"{ROOT}\\out\\in-{reference.name}"
+        up = subprocess.run(["scp", "-q", str(reference), f"{HOST}:{remote_ref}"],
+                            capture_output=True, text=True)
+        if up.returncode != 0:
+            raise SystemExit(f"upload failed: {up.stderr.strip()[:200]}")
+        ref_arg = f'--reference-image "{remote_ref}"'
+    else:
+        ref_arg = f"--width {size} --height {size}"
+
+    magic_flag = "--magic-prompt" if magic else "--no-magic-prompt"
+    seed_arg = f"--seed {seed}" if seed is not None else ""
+    script = f"""
+$env:HF_TOKEN = (Get-Content (Join-Path $env:USERPROFILE '.hf-token') | Where-Object {{ $_ -match '^\\s*hf_' }} | Select-Object -First 1).Trim()
+$env:HF_HUB_OFFLINE = '1'
+Set-Location '{ROOT}\\code'
+& '{ROOT}\\.venv\\Scripts\\python.exe' run_inference.py --prompt "{prompt}" {ref_arg} --output "{remote_out}" --weights-repo "{ROOT}\\weights-nf4" {magic_flag} {seed_arg}
+exit $LASTEXITCODE
+"""
+    print(f"rendering on {HOST} at {size}px - 630 s for text, ~1500 s for an edit")
+    r = remote(script, check=False)
+    if r.returncode != 0:
+        tail = (r.stderr or r.stdout or "").strip().splitlines()[-6:]
+        raise SystemExit("render failed:\n  " + "\n  ".join(tail))
+
+    out.parent.mkdir(parents=True, exist_ok=True)
+    down = subprocess.run(["scp", "-q", f"{HOST}:{remote_out}", str(out)],
+                          capture_output=True, text=True)
+    if down.returncode != 0:
+        raise SystemExit(f"download failed: {down.stderr.strip()[:200]}")
+    print(f"wrote {out}")
+
+
+def cmd_check(args):
+    check_ready(as_json=args.json)
+
+
+def cmd_hero(args):
+    render(args.prompt, Path(args.out), None, args.size, args.magic_prompt, args.seed, None)
+
+
+def cmd_edit(args):
+    ref = Path(args.reference)
+    if not ref.exists():
+        raise SystemExit(f"no such reference image: {ref}")
+    render(args.prompt, Path(args.out), ref, args.size, args.magic_prompt, args.seed, None)
+
+
+def register(sub):
+    ap = sub.add_parser("ideogram", help="hero art and signage with Ideogram 4.6 on the FL box",
+                        description=HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
+    inner = ap.add_subparsers(dest="cmd", metavar="<cmd>")
+
+    c = inner.add_parser("check", help="is the remote box ready, and is the card free?")
+    c.add_argument("--json", action="store_true")
+    c.set_defaults(func=cmd_check)
+
+    for name, func, helptext in (
+        ("hero", cmd_hero, "text-to-image: thumbnail, logo, signage"),
+        ("edit", cmd_edit, "change one thing in a reference image"),
+    ):
+        p = inner.add_parser(name, help=helptext)
+        p.add_argument("--prompt", required=True)
+        p.add_argument("--out", required=True, help="local path for the PNG")
+        p.add_argument("--size", type=int, default=768, help="edge for text-to-image (default 768)")
+        p.add_argument("--magic-prompt", action="store_true",
+                       help="let Ideogram rewrite the prompt (slower, sometimes better)")
+        p.add_argument("--seed", type=int, default=None)
+        if name == "edit":
+            p.add_argument("--reference", required=True, help="image to edit")
+        p.set_defaults(func=func)
