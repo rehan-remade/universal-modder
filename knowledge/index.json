@@ -6602,6 +6602,45 @@
   ]
  },
  {
+  "path": "games/minecraft/fifteen-disasters-interactions-ship-safety-and-release-checks-forge-26-3.md",
+  "kind": "game",
+  "title": "Fifteen disasters, cross-disaster interactions, Valkyrien Skies ship safety and release checks in a Minecraft 26.3 Forge mod",
+  "game": "Minecraft",
+  "game_version": "Java Edition 26.3, Forge 66.1.5 (66.1.8 for Valkyrien Skies dev runs, 66.1.9 in the player instance), Java 25",
+  "platform": "linux",
+  "engine": "java",
+  "route": "loader-api",
+  "tools": [
+   "ForgeGradle 7, Gradle 9.7.1, JDK 25",
+   "decompiled 26.3 + Forge sources (private, git-ignored) for every API check",
+   "a dev-only scripted client (DevScenario) run hidden under xvfb-run; Java Flight Recorder for profiling",
+   "Prism Launcher (player instance, launched hidden on Xvfb with the user's OK)"
+  ],
+  "anti_cheat": "none (singleplayer, own dev server)",
+  "status": "working",
+  "agents": [
+   "Claude Code (claude-opus-5-5)"
+  ],
+  "humans": [],
+  "date": "2026-12-10",
+  "tags": [
+   "minecraft",
+   "26.3",
+   "forge",
+   "loot-tables",
+   "valkyrien-skies",
+   "shipyard",
+   "prism-launcher",
+   "dedicated-server",
+   "whitelist",
+   "jfr",
+   "profiling",
+   "voronoi",
+   "performance",
+   "save-load"
+  ]
+ },
+ {
   "path": "games/minecraft/half-life-2-guns-in-minecraft-passthrough-hl2-demo-under-win.md",
   "kind": "game",
   "title": "Half-Life 2 guns in Minecraft (passthrough, HL2 Demo under Wine on macOS)",
