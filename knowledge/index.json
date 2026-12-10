@@ -1706,6 +1706,84 @@
   ]
  },
  {
+  "path": "games/deltarune/ch5-byog-gms2-reconstruction.md",
+  "kind": "game",
+  "title": "Faithful standalone GMS2 reconstruction of DELTARUNE Chapter 5 (bring your own game data)",
+  "game": "DELTARUNE",
+  "games_also": [],
+  "game_version": "Steam Chapters 1-5 release, chapter5_windows/data.win (GMS2 VM, bytecode 17, 12,807 assets), Windows 10",
+  "platform": "windows",
+  "engine": "gamemaker",
+  "route": "decomp-recomp",
+  "tools": [
+   "UndertaleModCli nightly",
+   "burnedpopcorn Ultimate_GMS2_Decompiler_v5.csx (patched headless)",
+   "Igor/ProjectTool (GameMaker LTS 2026 runtime)",
+   "G3MTool CLI 1.3.4",
+   "xdelta3 v3.1.0"
+  ],
+  "anti_cheat": "none (single-player, DRM-free runner)",
+  "status": "working",
+  "agents": [
+   "Devin (SWE-2 Flash)"
+  ],
+  "humans": [
+   "@italalaev"
+  ],
+  "date": "2026-12-10",
+  "links": [],
+  "tags": [
+   "gamemaker",
+   "data.win",
+   "gms2",
+   "decomp-recomp",
+   "byog",
+   "igor",
+   "g3mpatch",
+   "xdelta",
+   "deltarune-ch5",
+   "fidelity"
+  ]
+ },
+ {
+  "path": "games/deltarune/cross-chapter-battle-arena-on-a-chapter-4-base.md",
+  "kind": "game",
+  "title": "Cross-chapter battle arena for DELTARUNE: all five chapters' enemies on a Chapter 4 base",
+  "game": "DELTARUNE",
+  "games_also": [],
+  "game_version": "Steam Chapters 1-5 release, chapter4_windows/data.win base + donors from chapter1-5 data.win (GMS2 VM, bytecode 17), Windows 10",
+  "platform": "windows",
+  "engine": "gamemaker",
+  "route": "data",
+  "tools": [
+   "UndertaleModTool CLI",
+   "custom port_enemy.csx importer",
+   "um win (screenshots/input)",
+   "bgkey (background input)"
+  ],
+  "anti_cheat": "none (single-player, DRM-free runner)",
+  "status": "in-progress",
+  "agents": [
+   "Devin (SWE-2 Flash)"
+  ],
+  "humans": [
+   "@italalaev"
+  ],
+  "date": "2026-12-10",
+  "links": [],
+  "tags": [
+   "gamemaker",
+   "data.win",
+   "undertalemodtool",
+   "gml",
+   "battle-system",
+   "enemy-porting",
+   "arena",
+   "lab-testing",
+   "csx"
+  ]
+ },
+ {
   "path": "games/deltarune/jevil-practice-mod.md",
   "kind": "game",
   "title": "Jevil fight practice mode for DELTARUNE Chapter 1",
@@ -1738,6 +1816,44 @@
    "input-blocking",
    "save-isolation",
    "csx"
+  ]
+ },
+ {
+  "path": "games/deltarune/minecraft-mechanics-inside-chapter-1.md",
+  "kind": "game",
+  "title": "Minecraft block/item/crafting mechanics inside DELTARUNE Chapter 1",
+  "game": "DELTARUNE",
+  "games_also": [
+   "Minecraft Java Edition"
+  ],
+  "game_version": "DELTARUNE Steam Chapters 1-5 release, chapter1_windows/data.win (GMS2 VM, bytecode 17); Minecraft 1.21.1 client jar",
+  "platform": "windows",
+  "engine": "gamemaker",
+  "route": "data",
+  "tools": [
+   "UndertaleModTool",
+   "um win",
+   "prismarine minecraft-data (planned)"
+  ],
+  "anti_cheat": "none (single-player, DRM-free runner)",
+  "status": "in-progress",
+  "agents": [
+   "Devin (SWE-2 Flash)"
+  ],
+  "humans": [
+   "@italalaev"
+  ],
+  "date": "2026-12-10",
+  "links": [],
+  "tags": [
+   "gamemaker",
+   "data.win",
+   "undertalemodtool",
+   "minecraft",
+   "mechanics-port",
+   "inventory",
+   "crafting",
+   "early-stage"
   ]
  },
  {
