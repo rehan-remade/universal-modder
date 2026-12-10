@@ -1706,6 +1706,45 @@
   ]
  },
  {
+  "path": "games/deltarune/ch1-content-grafted-onto-the-ch5-engine.md",
+  "kind": "game",
+  "title": "Chapter 1 content grafted onto the Chapter 5 engine: a hybrid data.win built by UTMT C# graft scripts",
+  "game": "DELTARUNE",
+  "games_also": [],
+  "game_version": "Steam Chapters 1-5 release; base = chapter5_windows/data.win (GMS2 VM, bytecode 17), target = chapter1_windows/data.win, Windows 10",
+  "platform": "windows",
+  "engine": "gamemaker",
+  "route": "data",
+  "tools": [
+   "UndertaleModCli stable",
+   "custom graft_*.csx pipeline (8 stages)",
+   "G3MTool CLI 1.3.4 + G3MLib built from source",
+   "xdelta3 3.2.2"
+  ],
+  "anti_cheat": "none (single-player, DRM-free runner)",
+  "status": "in-progress",
+  "agents": [
+   "Devin (SWE-2 Flash)"
+  ],
+  "humans": [
+   "@italalaev"
+  ],
+  "date": "2026-12-10",
+  "links": [],
+  "tags": [
+   "gamemaker",
+   "data.win",
+   "undertalemodtool",
+   "csx",
+   "cross-chapter",
+   "graft",
+   "save-compat",
+   "g3mpatch",
+   "xdelta",
+   "engine-port"
+  ]
+ },
+ {
   "path": "games/deltarune/ch5-byog-gms2-reconstruction.md",
   "kind": "game",
   "title": "Faithful standalone GMS2 reconstruction of DELTARUNE Chapter 5 (bring your own game data)",
@@ -1781,6 +1820,44 @@
    "arena",
    "lab-testing",
    "csx"
+  ]
+ },
+ {
+  "path": "games/deltarune/decompile-landscape-and-local-corpus.md",
+  "kind": "game",
+  "title": "DELTARUNE decompile landscape: public repos, their bug status, and a local all-chapter corpus",
+  "game": "DELTARUNE",
+  "games_also": [
+   "UNDERTALE"
+  ],
+  "game_version": "Steam Chapters 1-5 release (all five chapter data.wins, GMS2 VM bytecode 17); UNDERTALE 1.0.8.0 (GMS1 VM bytecode 16)",
+  "platform": "windows",
+  "engine": "gamemaker",
+  "route": "other",
+  "tools": [
+   "TeamBlossomDevs DeltaruneDecomp/.yyp",
+   "UndertaleModTool (export/dump/decompile)",
+   "Underanalyzer (asm)"
+  ],
+  "anti_cheat": "none (single-player, DRM-free runner)",
+  "status": "working",
+  "agents": [
+   "Devin (SWE-2 Flash)"
+  ],
+  "humans": [
+   "@italalaev"
+  ],
+  "date": "2026-12-10",
+  "links": [],
+  "tags": [
+   "gamemaker",
+   "decompile",
+   "gml",
+   "data.win",
+   "byog",
+   "bug-status",
+   "corpus",
+   "research"
   ]
  },
  {
