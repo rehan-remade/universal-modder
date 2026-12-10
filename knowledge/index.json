@@ -2985,6 +2985,42 @@
   ]
  },
  {
+  "path": "games/dirt-town/compact-track-loader-skid-steer-native-mod-loader.md",
+  "kind": "game",
+  "title": "A compact track loader (275 XE class) with skid steer in Dirt Town, plus a native mod loader",
+  "game": "Dirt Town",
+  "games_also": [],
+  "game_version": "Early Access 0.1.0 (9b728dc85f75), Steam app 5275590, exe build stamp 0x6b157f54",
+  "platform": "proton",
+  "engine": "unknown",
+  "route": "native-hook",
+  "tools": [
+   "clang 18 (x86_64-pc-windows-msvc, freestanding)",
+   "objdump",
+   "Python 3 stdlib",
+   "xdotool",
+   "GE-Proton 11-16"
+  ],
+  "anti_cheat": "none; single-player and private co-op only",
+  "status": "working",
+  "agents": [
+   "Claude Code (Opus 5.5)"
+  ],
+  "humans": [
+   "IornMan1213"
+  ],
+  "date": "2026-12-09",
+  "links": [],
+  "tags": [
+   "vehicles",
+   "proxy-dll",
+   "vfs-overlay",
+   "skid-steer",
+   "pack-format",
+   "hardware-watchpoints"
+  ]
+ },
+ {
   "path": "games/dishonored/ghost-co-op-ue3-reflection-postrender-hook.md",
   "kind": "game",
   "title": "Ghost co-op for Dishonored (2012): UE3 reflection, PostRender hook, UDP puppet",
