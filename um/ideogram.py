@@ -9,6 +9,7 @@ So this group is a thin remote client. It checks the FL box is free, renders
 there, and copies the PNG back.
 
     um ideogram check
+    um ideogram prompt-check --prompt "a wooden shop sign reading HOMEWARD"
     um ideogram hero --prompt "a wooden shop sign reading HOMEWARD" --out sign.png
     um ideogram edit --reference icon.png --prompt "recolour the body green" --out green.png
 
@@ -18,6 +19,11 @@ for an edit, and the lettering was correct. Do not use it for 96x96 overlays or
 sprite sheets: it re-renders rather than masks (an object nobody mentioned
 vanished in the recolour test), and it does not emit sprite-sized RGBA. For
 those, use `um comfy` with a style LoRA.
+
+`prompt-check` exists because a bad prompt costs ten minutes, not ten seconds: it
+asks the local LLM (see `um llm status`) whether the prompt names a subject,
+quotes the words that must appear, avoids contradictory styles, and states the
+composition. No GPU on the FL box is touched, so run it first.
 
 Environment:
     UM_IDEOGRAM_HOST   ssh host for the GPU box (default: fl)
@@ -30,6 +36,7 @@ import argparse
 import base64
 import json
 import os
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -136,6 +143,83 @@ exit $LASTEXITCODE
     print(f"wrote {out}")
 
 
+CHECK_SYSTEM = (
+    "You check an image prompt before it goes to a slow renderer: one image costs about ten minutes "
+    "and the card to itself. Reply with one JSON object and nothing else: "
+    '{"ready": true or false, "problems": ["..."], "rewrite": "..."}.\n'
+    "Four checks, all required:\n"
+    "1. subject - a reader can say what the picture is of, not just the mood;\n"
+    '2. lettering - any words that must appear in the image are inside double quotes; a prompt '
+    "that needs no lettering passes this check, so do not invent text for it;\n"
+    "3. consistency - no two styles, media or lighting setups that contradict each other;\n"
+    "4. frame - composition and shape are stated: what fills it, and the aspect or use "
+    "(sign, banner, thumbnail).\n"
+    "ready is true only when all four pass. List each failed check in problems, one short "
+    "sentence each. rewrite is a corrected prompt, or an empty string when ready is true."
+)
+
+
+def _first_json(text: str) -> dict | None:
+    """The first JSON object in a reply that may wrap it in prose or fences."""
+    for m in re.finditer(r"\{.*?\}", text, re.S):
+        try:
+            obj = json.loads(m.group(0))
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict):
+            return obj
+    return None
+
+
+def review_prompt(prompt: str) -> dict:
+    """Ask the local LLM whether `prompt` is worth ten minutes of the FL card.
+
+    The server is whatever `um llm` points at (UM_LLM_URL, `um llm use`, or LM
+    Studio's localhost). Nothing here talks to FL, so a failed check costs
+    seconds and leaves the GPU free.
+    """
+    from um import llm  # imported here: `um ideogram check` must not need an LLM server
+
+    base = llm.base_url()
+    model = llm.pick_model(base)
+    text, _ = llm.chat(base, model, [
+        {"role": "system", "content": CHECK_SYSTEM},
+        {"role": "user", "content": prompt},
+    ], temperature=0, max_tokens=500, timeout=180, notes=False)
+    verdict = _first_json(text)
+    if not verdict or "ready" not in verdict:
+        return {"ready": None, "problems": ["the reviewer did not answer with JSON"],
+                "rewrite": "", "raw": text.strip()[:400]}
+    return verdict
+
+
+def cmd_prompt_check(args):
+    if args.prompt is not None:
+        prompt = args.prompt
+    elif args.file:
+        prompt = Path(args.file).read_text(encoding="utf-8")
+    else:
+        raise SystemExit("give --prompt or --file")
+    prompt = prompt.strip()
+    if not prompt:
+        raise SystemExit("empty prompt")
+    verdict = review_prompt(prompt)
+    ready = verdict.get("ready")
+    if ready is True:
+        print("ready - the four checks pass")
+    elif ready is False:
+        print("not ready - this would spend ten minutes for nothing")
+    else:
+        print("undecided - the reviewer's reply could not be read")
+    for problem in verdict.get("problems") or []:
+        print(f"  - {problem}")
+    rewrite = (verdict.get("rewrite") or "").strip()
+    if rewrite and ready is not True:
+        print(f"rewrite: {rewrite}")
+    if ready is not True:
+        raise SystemExit(1)
+
+
 def cmd_check(args):
     check_ready(as_json=args.json)
 
@@ -159,6 +243,12 @@ def register(sub):
     c = inner.add_parser("check", help="is the remote box ready, and is the card free?")
     c.add_argument("--json", action="store_true")
     c.set_defaults(func=cmd_check)
+
+    c = inner.add_parser("prompt-check",
+                         help="ask the local model whether this prompt is worth a render")
+    c.add_argument("--prompt", default=None)
+    c.add_argument("--file", default=None, help="read the prompt from a file instead")
+    c.set_defaults(func=cmd_prompt_check)
 
     for name, func, helptext in (
         ("hero", cmd_hero, "text-to-image: thumbnail, logo, signage"),
