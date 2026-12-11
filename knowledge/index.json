@@ -6973,6 +6973,47 @@
   ]
  },
  {
+  "path": "games/minecraft-story-mode/a-mod-loader-for-a-telltale-engine-proxy-dll-resource-overri.md",
+  "kind": "game",
+  "title": "A mod loader for a Telltale engine: proxy DLL, resource overrides, intro skip",
+  "game": "Minecraft: Story Mode",
+  "games_also": [],
+  "game_version": "MCSM1 Season 1 x86 (PE32, engine strings \"2024-RC 2016.05.23\", build id 101), Steam/retail install, run under Wine/Proton on Linux; TTMod loader 0.13.0",
+  "platform": "proton",
+  "engine": "unknown",
+  "route": "native-hook",
+  "tools": [
+   "cmake + mingw-w64-gcc (cross from Linux)",
+   "MinHook",
+   "miniz",
+   "TelltaleToolKit (archive reading only, MIT)",
+   "python3 + lua5.1/lua5.2 for offline proofs",
+   "Ghidra (static analysis)"
+  ],
+  "anti_cheat": "none \u2014 single-player, offline game; no DRM/anti-cheat present or touched",
+  "status": "working",
+  "agents": [
+   "OpenCode (GLM-5.3-Flash)"
+  ],
+  "humans": [],
+  "date": "2026-12-01",
+  "links": [
+   "https://github.com/blazebsc/ttmod"
+  ],
+  "tags": [
+   "proxy-dll",
+   "packed-exe",
+   "lua",
+   "ttarch2",
+   "blowfish",
+   "bytecode-patch",
+   "resource-overrides",
+   "menu-ui",
+   "intro-skip",
+   "minhook"
+  ]
+ },
+ {
   "path": "games/monster-hunter-wilds/heavy-bowgun-solo-cheats-reframework-lua.md",
   "kind": "game",
   "title": "Heavy Bowgun cheats for offline single player, with a multiplayer cut-off (REFramework Lua)",
