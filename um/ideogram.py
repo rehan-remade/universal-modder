@@ -25,6 +25,12 @@ asks the local LLM (see `um llm status`) whether the prompt names a subject,
 quotes the words that must appear, avoids contradictory styles, and states the
 composition. No GPU on the FL box is touched, so run it first.
 
+The card is shared with Strata, which holds ~14 of 16 GiB. A render takes a lock
+on FL (`D:\AI\gpu.lock`), stops Strata if it is serving, waits for the memory to
+drop, and restarts it afterwards through WMI - a plain ssh start would die with
+the session. `--no-restore` leaves it stopped; `um ideogram unlock` clears a lock
+that a crashed render left behind.
+
 Environment:
     UM_IDEOGRAM_HOST   ssh host for the GPU box (default: fl)
     UM_IDEOGRAM_ROOT   install root there (default: D:\\AI\\ideogram)
@@ -39,6 +45,7 @@ import os
 import re
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 HELP = __doc__
@@ -46,6 +53,14 @@ HELP = __doc__
 HOST = os.environ.get("UM_IDEOGRAM_HOST", "fl")
 ROOT = os.environ.get("UM_IDEOGRAM_ROOT", r"D:\AI\ideogram")
 TIMEOUT = float(os.environ.get("UM_IDEOGRAM_TIMEOUT", "3600"))
+
+# The card is the only contended resource on FL: Ideogram wants ~13 GB and Strata
+# holds ~14 of 16 GiB, so the two cannot run together. The lock is advisory but
+# real: `um ideogram` takes it, Strata's desktop menu checks it before starting.
+LOCK = ROOT + r"\gpu.lock"
+STRATA_PRESET = os.environ.get("UM_IDEOGRAM_STRATA_PRESET", "qwen4-iq3xxs-12k")
+STRATA_BIN = r"$env:LOCALAPPDATA\Strata\terminal\current\bin\strata.cmd"
+VRAM_FREE_MIB = 2000
 
 
 def _ps(script: str) -> str:
@@ -64,6 +79,96 @@ def remote(script: str, check: bool = True) -> subprocess.CompletedProcess:
          f'powershell -NoProfile -EncodedCommand {_ps(script)}'],
         text=True, capture_output=True, timeout=TIMEOUT, check=False,
     )
+
+
+# --------------------------------------------------------------------- card lock
+# One card, two consumers. The lock lives on FL as a JSON file: whoever holds it
+# writes when it started and how long it may hold, so a crashed render expires
+# instead of blocking the card forever.
+
+def _parse_lock(out: str) -> tuple[bool, int]:
+    line = (out or "").strip().splitlines()[-1:] or [""]
+    line = line[0].strip()
+    if line == "OK":
+        return True, 0
+    parts = line.split()
+    held = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 0
+    return False, held
+
+
+def lock_acquire(what: str, ttl: int) -> tuple[bool, int]:
+    """(acquired, seconds the current holder has been in). A stale lock is broken."""
+    script = f"""
+$p = '{LOCK}'
+$now = [int][DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+if (Test-Path -LiteralPath $p) {{
+  try {{ $j = Get-Content -Raw -LiteralPath $p | ConvertFrom-Json }} catch {{ $j = $null }}
+  if ($j -and (($now - [int]$j.started) -lt [int]$j.ttl)) {{
+    Write-Output ("BUSY " + $j.what + " " + ($now - [int]$j.started)); exit 0
+  }}
+  Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+}}
+try {{ New-Item -ItemType File -Path $p -ErrorAction Stop | Out-Null }}
+catch {{ Write-Output "BUSY unknown 0"; exit 0 }}
+@{{ what = '{what}'; started = $now; ttl = {ttl}; host = $env:COMPUTERNAME }} |
+  ConvertTo-Json -Compress | Set-Content -LiteralPath $p -Encoding ASCII
+Write-Output "OK"
+"""
+    return _parse_lock(remote(script).stdout)
+
+
+def lock_release() -> None:
+    remote(f"Remove-Item -LiteralPath '{LOCK}' -Force -ErrorAction SilentlyContinue; 'RELEASED'")
+
+
+def unlock() -> None:
+    lock_release()
+    print(f"cleared {LOCK} on {HOST}")
+
+
+# ------------------------------------------------------------------------ strata
+# Strata is the other tenant: a server holding ~14 of 16 GiB. Stopping it is fine,
+# but restarting it from this session dies with ssh, so the start goes through WMI,
+# which detaches it (measured: a plain `ssh fl "strata launch"` exits 0 and the
+# server is gone a minute later).
+
+def strata_running() -> bool:
+    r = remote("$n = (Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue | Measure-Object).Count; 'PORT ' + $n")
+    line = (r.stdout or "").strip().splitlines()[-1:] or [""]
+    parts = line[0].strip().split()
+    return len(parts) == 2 and parts[0] == "PORT" and parts[1].isdigit() and int(parts[1]) > 0
+
+
+def strata_stop() -> None:
+    remote(f"& {STRATA_BIN} launch --stop --preset '{STRATA_PRESET}' *> $null; 'STOPPED'")
+
+
+def strata_start() -> None:
+    script = f"""
+$cmd = 'cmd.exe /c "set PATH=%PATH%;' + $env:LOCALAPPDATA + '\\Strata\\terminal\\current\\bin && strata launch --preset {STRATA_PRESET} --no-tui --yes >> %LOCALAPPDATA%\\Strata\\wmi-launch.log 2>&1"'
+$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{{ CommandLine = $cmd }}
+Write-Output ("STARTED " + $r.ReturnValue)
+"""
+    remote(script)
+
+
+def vram_used_mib() -> int:
+    r = remote("(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits) -replace '[^0-9]',''")
+    line = (r.stdout or "").strip().splitlines()[-1:] or ["-1"]
+    try:
+        return int(line[0].strip())
+    except ValueError:
+        return -1
+
+
+def wait_vram_free(seconds: int = 90) -> bool:
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        used = vram_used_mib()
+        if 0 <= used < VRAM_FREE_MIB:
+            return True
+        time.sleep(5)
+    return False
 
 
 def check_ready(as_json: bool = False):
@@ -101,46 +206,74 @@ $out | ConvertTo-Json -Compress
 
 
 def render(prompt: str, out: Path, reference: Path | None, size: int, magic: bool,
-           seed: int | None, timeout: float | None):
-    info = check_ready()
-    if not (info["python"] and info["weights"] and info["token"]):
-        raise SystemExit("FL is not ready; see the report above")
-    if not info["free_enough"]:
-        raise SystemExit("FL's card is in use; stop Strata before rendering")
+           seed: int | None, timeout: float | None, wait: int = 900,
+           restore: bool = True):
+    ttl = int(timeout or TIMEOUT)
+    got, held = lock_acquire("edit" if reference else "hero", ttl)
+    if not got and wait:
+        print(f"another render holds the card ({held}s in); waiting up to {wait}s")
+        deadline = time.monotonic() + wait
+        while not got and time.monotonic() < deadline:
+            time.sleep(15)
+            got, held = lock_acquire("edit" if reference else "hero", ttl)
+    if not got:
+        raise SystemExit("the card is locked by another render; `um ideogram unlock` if it is stale")
 
-    remote_out = f"{ROOT}\\out\\{out.stem}.png"
-    ref_arg = ""
-    if reference:
-        remote_ref = f"{ROOT}\\out\\in-{reference.name}"
-        up = subprocess.run(["scp", "-q", str(reference), f"{HOST}:{remote_ref}"],
-                            capture_output=True, text=True)
-        if up.returncode != 0:
-            raise SystemExit(f"upload failed: {up.stderr.strip()[:200]}")
-        ref_arg = f'--reference-image "{remote_ref}"'
-    else:
-        ref_arg = f"--width {size} --height {size}"
+    stopped_strata = False
+    try:
+        info = check_ready()
+        if not (info["python"] and info["weights"] and info["token"]):
+            raise SystemExit("FL is not ready; see the report above")
+        if not info["free_enough"]:
+            if strata_running():
+                print("Stopping Strata to free the card ...")
+                strata_stop()
+                if not wait_vram_free(120):
+                    raise SystemExit("Strata did not release the card within 120 s")
+                stopped_strata = True
+            elif not wait_vram_free(60):
+                raise SystemExit("the card is held by something that is not Strata; not touching it")
 
-    magic_flag = "--magic-prompt" if magic else "--no-magic-prompt"
-    seed_arg = f"--seed {seed}" if seed is not None else ""
-    script = f"""
+        remote_out = f"{ROOT}\\out\\{out.stem}.png"
+        ref_arg = ""
+        if reference:
+            remote_ref = f"{ROOT}\\out\\in-{reference.name}"
+            up = subprocess.run(["scp", "-q", str(reference), f"{HOST}:{remote_ref}"],
+                                capture_output=True, text=True)
+            if up.returncode != 0:
+                raise SystemExit(f"upload failed: {up.stderr.strip()[:200]}")
+            ref_arg = f'--reference-image "{remote_ref}"'
+        else:
+            ref_arg = f"--width {size} --height {size}"
+
+        magic_flag = "--magic-prompt" if magic else "--no-magic-prompt"
+        seed_arg = f"--seed {seed}" if seed is not None else ""
+        script = f"""
 $env:HF_TOKEN = (Get-Content (Join-Path $env:USERPROFILE '.hf-token') | Where-Object {{ $_ -match '^\\s*hf_' }} | Select-Object -First 1).Trim()
 $env:HF_HUB_OFFLINE = '1'
 Set-Location '{ROOT}\\code'
 & '{ROOT}\\.venv\\Scripts\\python.exe' run_inference.py --prompt "{prompt}" {ref_arg} --output "{remote_out}" --weights-repo "{ROOT}\\weights-nf4" {magic_flag} {seed_arg}
 exit $LASTEXITCODE
 """
-    print(f"rendering on {HOST} at {size}px - 630 s for text, ~1500 s for an edit")
-    r = remote(script, check=False)
-    if r.returncode != 0:
-        tail = (r.stderr or r.stdout or "").strip().splitlines()[-6:]
-        raise SystemExit("render failed:\n  " + "\n  ".join(tail))
+        print(f"rendering on {HOST} at {size}px - 630 s for text, ~1500 s for an edit")
+        r = remote(script, check=False)
+        if r.returncode != 0:
+            tail = (r.stderr or r.stdout or "").strip().splitlines()[-6:]
+            raise SystemExit("render failed:\n  " + "\n  ".join(tail))
 
-    out.parent.mkdir(parents=True, exist_ok=True)
-    down = subprocess.run(["scp", "-q", f"{HOST}:{remote_out}", str(out)],
-                          capture_output=True, text=True)
-    if down.returncode != 0:
-        raise SystemExit(f"download failed: {down.stderr.strip()[:200]}")
-    print(f"wrote {out}")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        down = subprocess.run(["scp", "-q", f"{HOST}:{remote_out}", str(out)],
+                              capture_output=True, text=True)
+        if down.returncode != 0:
+            raise SystemExit(f"download failed: {down.stderr.strip()[:200]}")
+        print(f"wrote {out}")
+    finally:
+        lock_release()
+        if stopped_strata and restore:
+            strata_start()
+            print("Strata is restarting on FL - ~80 s to load, and it survives this session")
+        elif stopped_strata:
+            print(f"Strata is stopped; start it with: strata launch --preset {STRATA_PRESET} --no-tui --yes")
 
 
 CHECK_SYSTEM = (
@@ -225,14 +358,16 @@ def cmd_check(args):
 
 
 def cmd_hero(args):
-    render(args.prompt, Path(args.out), None, args.size, args.magic_prompt, args.seed, None)
+    render(args.prompt, Path(args.out), None, args.size, args.magic_prompt, args.seed, None,
+           wait=args.wait, restore=not args.no_restore)
 
 
 def cmd_edit(args):
     ref = Path(args.reference)
     if not ref.exists():
         raise SystemExit(f"no such reference image: {ref}")
-    render(args.prompt, Path(args.out), ref, args.size, args.magic_prompt, args.seed, None)
+    render(args.prompt, Path(args.out), ref, args.size, args.magic_prompt, args.seed, None,
+           wait=args.wait, restore=not args.no_restore)
 
 
 def register(sub):
@@ -261,6 +396,13 @@ def register(sub):
         p.add_argument("--magic-prompt", action="store_true",
                        help="let Ideogram rewrite the prompt (slower, sometimes better)")
         p.add_argument("--seed", type=int, default=None)
+        p.add_argument("--wait", type=int, default=900,
+                       help="seconds to wait if another render holds the card (default 900)")
+        p.add_argument("--no-restore", action="store_true",
+                       help="leave Strata stopped instead of restarting it afterwards")
         if name == "edit":
             p.add_argument("--reference", required=True, help="image to edit")
         p.set_defaults(func=func)
+
+    c = inner.add_parser("unlock", help="clear a stale card lock left by a crashed render")
+    c.set_defaults(func=lambda _a: unlock())

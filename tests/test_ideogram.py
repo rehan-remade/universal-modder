@@ -72,3 +72,29 @@ def test_prompt_check_exit_codes():
             raise AssertionError("a not-ready verdict should exit 1")
     finally:
         ideogram.review_prompt = real
+
+
+def test_parse_lock_ok_busy_and_garbage():
+    assert ideogram._parse_lock("OK\n") == (True, 0)
+    assert ideogram._parse_lock("BUSY hero 240\n") == (False, 240)
+    assert ideogram._parse_lock("") == (False, 0)
+    assert ideogram._parse_lock("BUSY unknown 0") == (False, 0)
+
+
+def test_render_refuses_a_held_lock_and_never_touches_the_remote():
+    calls = []
+    real = (ideogram.lock_acquire, ideogram.lock_release, ideogram.check_ready)
+    try:
+        ideogram.lock_acquire = lambda what, ttl: (False, 120)
+        ideogram.lock_release = lambda: calls.append("release")
+        ideogram.check_ready = lambda **_: calls.append("ready")
+        try:
+            ideogram.render("p", __import__("pathlib").Path("x.png"), None, 768, False, None, None,
+                            wait=0)
+        except SystemExit as e:
+            assert "locked" in str(e)
+        else:
+            raise AssertionError("a held lock should stop the render")
+        assert calls == [], f"nothing remote should run while the lock is held: {calls}"
+    finally:
+        ideogram.lock_acquire, ideogram.lock_release, ideogram.check_ready = real
