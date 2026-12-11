@@ -28,8 +28,12 @@ composition. No GPU on the FL box is touched, so run it first.
 The card is shared with Strata, which holds ~14 of 16 GiB. A render takes a lock
 on FL (`D:\AI\gpu.lock`), stops Strata if it is serving, waits for the memory to
 drop, and restarts it afterwards through WMI - a plain ssh start would die with
-the session. `--no-restore` leaves it stopped; `um ideogram unlock` clears a lock
-that a crashed render left behind.
+the session. Strata is never stopped while it is answering: its own snapshot is
+read first (`work.active` + `work.queued`), and a request in flight is allowed to
+finish; `--force` overrides that and throws the answer away. `--no-restore` leaves
+it stopped; `um ideogram unlock` clears a lock that a crashed render left behind.
+When the 35B is wanted *during* a render, `--mint-fallback` warms Mint's
+`qwen4-native` and prints its endpoint - Ideogram never needs the 35B itself.
 
 Environment:
     UM_IDEOGRAM_HOST   ssh host for the GPU box (default: fl)
@@ -46,6 +50,7 @@ import re
 import subprocess
 import tempfile
 import time
+import urllib.request
 from pathlib import Path
 
 HELP = __doc__
@@ -139,8 +144,50 @@ def strata_running() -> bool:
     return len(parts) == 2 and parts[0] == "PORT" and parts[1].isdigit() and int(parts[1]) > 0
 
 
-def strata_stop() -> None:
+def strata_stop(grace: int = 120, force: bool = False) -> bool:
+    """Stop Strata, but not while it is answering something.
+
+    `work.active` and `work.queued` come from the server's own snapshot; a
+    request that is already running is someone's answer, and killing the server
+    to free the card throws it away. Returns False when it refused.
+    """
+    if not force:
+        deadline = time.monotonic() + grace
+        while True:
+            busy = strata_in_flight()
+            if busy == 0:
+                break
+            if busy < 0:
+                print("cannot read Strata's queue; not stopping it blind (use --force)")
+                return False
+            if time.monotonic() >= deadline:
+                print(f"Strata still has {busy} request(s) after {grace}s; leaving it alone")
+                return False
+            print(f"Strata is serving {busy} request(s); waiting for it to finish")
+            time.sleep(5)
     remote(f"& {STRATA_BIN} launch --stop --preset '{STRATA_PRESET}' *> $null; 'STOPPED'")
+    return True
+
+
+def strata_in_flight() -> int:
+    """active + queued from Strata's snapshot, or -1 when it cannot be read."""
+    script = f"""
+$env:STRATA_API_KEY = (& {STRATA_BIN} launch --show-key --preset '{STRATA_PRESET}').Trim()
+& {STRATA_BIN} status --url http://127.0.0.1:8080 --credential-env STRATA_API_KEY --json 2>$null |
+  Out-String
+"""
+    return _parse_work(remote(script).stdout)
+
+
+def _parse_work(text: str) -> int:
+    start = (text or "").find("{")
+    if start < 0:
+        return -1
+    try:
+        work = json.loads(text[start:])["snapshot"]["work"]
+        return int(work.get("active") or 0) + int(work.get("queued") or 0)
+    except (ValueError, KeyError, TypeError):
+        return -1
 
 
 def strata_start() -> None:
@@ -169,6 +216,32 @@ def wait_vram_free(seconds: int = 90) -> bool:
             return True
         time.sleep(5)
     return False
+
+
+# ------------------------------------------------------------------- mint stand-in
+# Ideogram does not need the 35B - it carries its own Qwen3-VL text encoder - but
+# a render takes the only card Strata can run on. Mint can serve the same family at
+# Q4_K_M when that matters: llama-swap loads it on demand, so "spinning it up" is
+# one request, and the first answer pays the load.
+
+MINT_URL = os.environ.get("UM_IDEOGRAM_MINT_URL", "http://192.168.8.169:8083/v1")
+MINT_ALIAS = os.environ.get("UM_IDEOGRAM_MINT_ALIAS", "qwen4-native")
+
+
+def mint_warm(alias: str = MINT_ALIAS, url: str = MINT_URL, timeout: float = 300) -> bool:
+    body = {"model": alias,
+            "messages": [{"role": "user", "content": "reply with the single word: ready"}],
+            "max_tokens": 8}
+    req = urllib.request.Request(
+        url.rstrip("/") + "/chat/completions",
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return 200 <= r.status < 300
+    except Exception:  # noqa: BLE001 - a stand-in that cannot start is a warning, not a failure
+        return False
 
 
 def check_ready(as_json: bool = False):
@@ -207,7 +280,7 @@ $out | ConvertTo-Json -Compress
 
 def render(prompt: str, out: Path, reference: Path | None, size: int, magic: bool,
            seed: int | None, timeout: float | None, wait: int = 900,
-           restore: bool = True):
+           restore: bool = True, force: bool = False, mint_fallback: bool = False):
     ttl = int(timeout or TIMEOUT)
     got, held = lock_acquire("edit" if reference else "hero", ttl)
     if not got and wait:
@@ -227,10 +300,19 @@ def render(prompt: str, out: Path, reference: Path | None, size: int, magic: boo
         if not info["free_enough"]:
             if strata_running():
                 print("Stopping Strata to free the card ...")
-                strata_stop()
+                if not strata_stop(force=force):
+                    raise SystemExit(
+                        "Strata is busy or unreadable; it was not stopped. "
+                        "Let its request finish, or pass --force.")
                 if not wait_vram_free(120):
                     raise SystemExit("Strata did not release the card within 120 s")
                 stopped_strata = True
+                if mint_fallback:
+                    print(f"warming Mint's {MINT_ALIAS} as the 35B stand-in ...")
+                    if mint_warm():
+                        print(f"  {MINT_URL}  model {MINT_ALIAS}  (no key)")
+                    else:
+                        print("  Mint did not answer; the 35B is unavailable for this render")
             elif not wait_vram_free(60):
                 raise SystemExit("the card is held by something that is not Strata; not touching it")
 
@@ -359,7 +441,8 @@ def cmd_check(args):
 
 def cmd_hero(args):
     render(args.prompt, Path(args.out), None, args.size, args.magic_prompt, args.seed, None,
-           wait=args.wait, restore=not args.no_restore)
+           wait=args.wait, restore=not args.no_restore, force=args.force,
+           mint_fallback=args.mint_fallback)
 
 
 def cmd_edit(args):
@@ -367,7 +450,8 @@ def cmd_edit(args):
     if not ref.exists():
         raise SystemExit(f"no such reference image: {ref}")
     render(args.prompt, Path(args.out), ref, args.size, args.magic_prompt, args.seed, None,
-           wait=args.wait, restore=not args.no_restore)
+           wait=args.wait, restore=not args.no_restore, force=args.force,
+           mint_fallback=args.mint_fallback)
 
 
 def register(sub):
@@ -400,6 +484,10 @@ def register(sub):
                        help="seconds to wait if another render holds the card (default 900)")
         p.add_argument("--no-restore", action="store_true",
                        help="leave Strata stopped instead of restarting it afterwards")
+        p.add_argument("--force", action="store_true",
+                       help="stop Strata even while it is serving a request (that answer is lost)")
+        p.add_argument("--mint-fallback", action="store_true",
+                       help="warm Mint's qwen4-native as the 35B stand-in while Strata is down")
         if name == "edit":
             p.add_argument("--reference", required=True, help="image to edit")
         p.set_defaults(func=func)

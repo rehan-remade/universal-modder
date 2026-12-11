@@ -98,3 +98,23 @@ def test_render_refuses_a_held_lock_and_never_touches_the_remote():
         assert calls == [], f"nothing remote should run while the lock is held: {calls}"
     finally:
         ideogram.lock_acquire, ideogram.lock_release, ideogram.check_ready = real
+
+
+def test_parse_work_counts_active_and_queued():
+    snap = ('{"snapshot": {"work": {"active": 1, "queued": 2}}}')
+    assert ideogram._parse_work(snap) == 3
+    assert ideogram._parse_work('{"snapshot": {"work": {"active": 0, "queued": 0}}}') == 0
+    assert ideogram._parse_work("garbage") == -1
+    assert ideogram._parse_work("") == -1
+
+
+def test_strata_is_not_stopped_while_it_serves():
+    real_stop = ideogram.remote
+    calls = []
+    try:
+        ideogram.strata_in_flight = lambda: 2
+        ideogram.remote = lambda script, check=True: calls.append(script)
+        assert ideogram.strata_stop(grace=0) is False
+        assert calls == [], "no stop command should be sent while requests are in flight"
+    finally:
+        ideogram.remote = real_stop
