@@ -7,7 +7,7 @@ import sys
 
 from um import __doc__ as DOC, __version__
 
-GROUPS = ["scan", "fal", "comfy", "sprixen", "voidless", "sprite", "render3d", "video", "win", "backup",
+GROUPS = ["scan", "fal", "comfy", "ideogram", "llm", "sprixen", "voidless", "sprite", "render3d", "video", "win", "backup",
           "publish", "kb", "fastfile", "iwi", "weapon"]
 
 
