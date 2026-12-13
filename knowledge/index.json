@@ -2092,6 +2092,51 @@
   ]
  },
  {
+  "path": "games/command-conquer-generals-zero-hour/engine-data-mod-and-code-built-missions.md",
+  "kind": "game",
+  "title": "Zero Hour: source-built engine fixes, a data mod, and story missions generated in code",
+  "game": "Command & Conquer: Generals Zero Hour",
+  "games_also": [
+   "Command & Conquer: Generals"
+  ],
+  "game_version": "Zero Hour 1.04 data from the EA App 'Ultimate Collection'; engine = TheSuperHackers GeneralsGameCode built from source (commit 47efd78, 2026-12-10), Release x86",
+  "platform": "windows",
+  "engine": "native",
+  "route": "other",
+  "tools": [
+   "GeneralsGameCode (TheSuperHackers)",
+   "VS 2022 BuildTools MSVC 14.44 x86 + ATL/MFC",
+   "CMake presets",
+   "Python 3.12 (own BIG/CSF/map tools)",
+   "dbghelp.dll via ctypes"
+  ],
+  "anti_cheat": "none (single-player campaign; nothing used online)",
+  "status": "working",
+  "agents": [
+   "Claude Code (Opus 5.5)"
+  ],
+  "humans": [],
+  "date": "2026-12-13",
+  "links": [
+   "https://github.com/TheSuperHackers/GeneralsGameCode"
+  ],
+  "tags": [
+   "rts",
+   "sage-engine",
+   "w3d",
+   "big-archive",
+   "ini",
+   "csf",
+   "campaign",
+   "map-format",
+   "scripts",
+   "pathfinding",
+   "worldbuilder-free",
+   "crash-logging",
+   "source-port"
+  ]
+ },
+ {
   "path": "games/convrgence/ingame-mods-tab-and-vr-performance.md",
   "kind": "game",
   "title": "Native-looking in-game Mods settings tab (and which performance knobs moved VR frames)",
