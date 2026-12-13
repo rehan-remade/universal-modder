@@ -8823,6 +8823,42 @@
   ]
  },
  {
+  "path": "games/scp-secret-laboratory/server-side-emotes-labapi.md",
+  "kind": "game",
+  "title": "SCP: Secret Laboratory 15.0 beta: server-side emotes with LabAPI",
+  "game": "SCP: Secret Laboratory",
+  "games_also": [],
+  "game_version": "client 15.0.0-PUBLIC-BETA-1 (Steam 700330 publicbeta, buildid 27362965); dedicated server 996560 public-beta buildid 27344072; LabAPI 2.0.0",
+  "platform": "windows",
+  "engine": "unity-mono",
+  "route": "loader-api",
+  "tools": [
+   "LabAPI 2.0.0",
+   "Lib.Harmony 2.4.2",
+   "ilspycmd",
+   "SteamCMD",
+   "LocalAdmin 2.5.18",
+   "um win record"
+  ],
+  "anti_cheat": "client ships SL-AC.dll: client left untouched, everything server-side",
+  "status": "working",
+  "agents": [
+   "Claude Code (claude-opus-5-5)"
+  ],
+  "humans": [],
+  "date": "2026-12-13",
+  "links": [],
+  "tags": [
+   "scpsl",
+   "labapi",
+   "harmony",
+   "mirror",
+   "server-side",
+   "emotes",
+   "admin-toys"
+  ]
+ },
+ {
   "path": "games/second-life/rigged-mesh-hobble-dress-for-ebody-reborn-waifus-headless-bl.md",
   "kind": "game",
   "title": "Rigged mesh hobble dress for eBody Reborn + Waifus: headless Blender build, own Collada writer, .anim animations",
