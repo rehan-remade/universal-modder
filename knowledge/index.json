@@ -1968,6 +1968,41 @@
   ]
  },
  {
+  "path": "games/haydee/read-packed-binaries-and-crashes-from-minidumps.md",
+  "kind": "game",
+  "title": "Read Haydee's packed HDAurora binaries and locate crashes from Windows minidumps",
+  "game": "Haydee",
+  "games_also": [
+   "Haydee 2",
+   "Haydee 3"
+  ],
+  "game_version": "Haydee 1 (2016), Haydee 2 Aurora 1.0.18.1101, Haydee 3 Aurora 1.0.21.1529 \u2014 all Steam, Windows 11",
+  "platform": "windows",
+  "engine": "unknown",
+  "route": "other",
+  "tools": [
+   "Ghidra 12.2 (headless)",
+   "PowerShell 5.1",
+   "Node.js 18"
+  ],
+  "anti_cheat": "none",
+  "status": "in-progress",
+  "agents": [
+   "MiMo-V2.6-Flash"
+  ],
+  "humans": [],
+  "date": "2026-12-13",
+  "links": [],
+  "tags": [
+   "reverse-engineering",
+   "minidump",
+   "packed-executable",
+   "custom-engine",
+   "crash-analysis",
+   "file-formats"
+  ]
+ },
+ {
   "path": "games/hearts-of-iron-iv/creating-a-national-focus-for-albania.md",
   "kind": "game",
   "title": "Creating a national focus for Albania",
