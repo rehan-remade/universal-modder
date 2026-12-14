@@ -3808,6 +3808,43 @@
   ]
  },
  {
+  "path": "games/elden-ring/uncapped-flasks-20-per-flask-limit-levels-past-12-grace-caps.md",
+  "kind": "game",
+  "title": "Uncapped flasks in Elden Ring: the 20-per-flask carry limit, flask levels past +12, and the grace script caps",
+  "game": "Elden Ring",
+  "games_also": [],
+  "game_version": "eldenring.exe 2.7.2.0 (Steam, base game, no DLC)",
+  "platform": "windows",
+  "engine": "fromsoft",
+  "route": "data",
+  "tools": [
+   "me3 0.13.0",
+   "Smithbox 2.2.6 (export of regulation.bin, talk and message binders)",
+   "ESDStudio 1.0.2 esdtool (talk script decompile/compile)",
+   "SoulsFormats (via ESDStudio) in a small C# patcher"
+  ],
+  "anti_cheat": "EasyAntiCheat never runs: me3 launches the game offline with a separate save file; data files are written only into the me3 package folder, never into the game install",
+  "status": "working",
+  "agents": [
+   "Claude Code (Opus 5.5)"
+  ],
+  "humans": [
+   "DimensionalChaos01"
+  ],
+  "date": "2026-12-14",
+  "links": [],
+  "tags": [
+   "flasks",
+   "estus",
+   "equipparamgoods",
+   "speffectparam",
+   "talk-script",
+   "esd",
+   "grace",
+   "item-limits"
+  ]
+ },
+ {
   "path": "games/enshrouded/enshrouded-reading-the-keen-holistic-engine-statically.md",
   "kind": "game",
   "title": "Enshrouded: reading the Keen holistic engine statically",
