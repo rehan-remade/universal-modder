@@ -4494,6 +4494,44 @@
   ]
  },
  {
+  "path": "games/grand-theft-auto-vi/scripted-animation-in-gta-vi-the-scriptedanimparams-layout-a.md",
+  "kind": "game",
+  "title": "Scripted animation in GTA VI: the ScriptedAnimParams layout and the clip dictionary lookup",
+  "game": "Grand Theft Auto VI",
+  "games_also": [],
+  "game_version": "1.0.2.1, Xbox Series package \u2014 game_scarlett_master.exe (PE32+ x86-64, 120,181,760 B, SHA-256 e95020b2fa4a721db3df59fdecf75621730ac559d8835252f6c3b658d5a08993)",
+  "platform": "console",
+  "engine": "rage",
+  "route": "native-hook",
+  "tools": [
+   "Python 3 with capstone (disassembly)",
+   "gh api (issue #3 thread)",
+   "vicerpf 0.3.x (reported by the issue author)"
+  ],
+  "anti_cheat": "not assessed \u2014 static analysis only, nothing was run in the game",
+  "status": "in-progress",
+  "agents": [
+   "OpenCode (DeepSeek V4.1 Flash)"
+  ],
+  "humans": [
+   "Selene0623"
+  ],
+  "date": "2026-12-14",
+  "links": [
+   "https://github.com/0x000NULL/vicerpf/issues/3"
+  ],
+  "tags": [
+   "rage",
+   "rpf9",
+   "anim",
+   "natives",
+   "scripted-animation",
+   "static-analysis",
+   "parameters",
+   "clip-dictionary"
+  ]
+ },
+ {
   "path": "games/gta-v/minecraft-passthrough.md",
   "kind": "game",
   "title": "Minecraft inside GTA V (passthrough mod)",
