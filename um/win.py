@@ -30,6 +30,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+import uuid
 import zipfile
 from pathlib import Path
 
@@ -341,7 +342,10 @@ class Recorder:
         self.video = self.audio = None
 
     def start(self):
-        ff = ffmpeg_win()
+        self.ffmpeg = ffmpeg_win()
+        source = _source(self.exe, self.hwnd, self.title, crop=self.crop)
+        # A previous take at the requested path must never count as a successful capture.
+        self.pending = self.base + "." + uuid.uuid4().hex
         warn_auto_hdr(self.exe)
         enc = encoder()
         vf = [f"fps={self.fps}"]
@@ -361,18 +365,44 @@ class Recorder:
                 print("no pid for audio capture (give --exe or --pid); recording video only", file=sys.stderr)
             else:
                 self.audio = subprocess.Popen([ps_exe(), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", tool_path("ProcLoopback.ps1"),
-                                               "-TargetPid", str(pid), "-Out", self.base + ".audio.raw"],
+                                               "-TargetPid", str(pid), "-Out", self.pending + ".audio.raw"],
                                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                               cwd="/mnt/c" if is_wsl() else None, **text_utf8())
                 self.header = json.loads(self.audio.stdout.readline() or "{}")
                 t_audio = time.time()
         self.t_video = time.time()
         self.log = Path(to_posix(self.base + ".ffmpeg.log"))
-        self.video = subprocess.Popen([ff, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", _source(self.exe, self.hwnd, self.title, crop=self.crop),
-                                       "-vf", ",".join(vf), *codec, "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_range", "tv", "-flush_packets", "1", self.base + ".mkv"],
-                                      stdin=subprocess.PIPE, stderr=open(self.log, "w"))
+        cmd = [self.ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", source,
+               "-vf", ",".join(vf), *codec, "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_range", "tv",
+               "-flush_packets", "1", self.pending + ".mkv"]
+        try:
+            with self.log.open("w") as log:
+                self.video = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=log)
+        except OSError as exc:
+            if self.audio:
+                self.audio.kill()
+                self.audio.wait()
+                Path(to_posix(self.pending + ".audio.raw")).unlink(missing_ok=True)
+            die(f"could not start ffmpeg: {exc}")
         self.t_audio = t_audio
         return self
+
+    def _check_video(self, mkv: Path):
+        if self.video.returncode or not mkv.is_file() or not mkv.stat().st_size:
+            err = self.log.read_text(errors="replace").strip()[-600:]
+            reason = f"exited with code {self.video.returncode}" if self.video.returncode else "produced no video"
+            die(f"ffmpeg {reason}. Record while the window is actively rendering."
+                + (f"\n{err}" if err else ""))
+        # A nonempty container can have no frames. Use the same binary and stop after one frame.
+        try:
+            result = subprocess.run([self.ffmpeg, "-nostdin", "-v", "error", "-xerror", "-abort_on", "empty_output",
+                                     "-protocol_whitelist", "file", "-i", self.pending + ".mkv",
+                                     "-map", "0:v:0", "-frames:v", "1", "-f", "null", "-"],
+                                    capture_output=True, timeout=20, **text_utf8())
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            die(f"ffmpeg could not check the recording: {exc}")
+        if result.returncode:
+            die("ffmpeg could not decode a video frame: " + result.stderr.strip()[-600:])
 
     def stop(self):
         """'q' to ffmpeg, then wait - never from a thread the game needs (gfxcapture stalls if the window freezes)."""
@@ -387,6 +417,7 @@ class Recorder:
             except subprocess.TimeoutExpired:
                 print("ffmpeg ignored q; killing it", file=sys.stderr)
                 self.video.kill()
+                self.video.wait()
         meta = dict(video=self.base + ".mkv")
         if self.audio:
             try:
@@ -395,15 +426,20 @@ class Recorder:
                 self.audio.wait(10)
             except (OSError, subprocess.TimeoutExpired):
                 self.audio.kill()
+                self.audio.wait()
             meta.update(self.header, audio=self.base + ".audio.raw", audio_offset_s=round(self.t_video - self.t_audio + self.STARTUP, 3))
+        mkv = Path(to_posix(self.pending + ".mkv"))
+        raw = Path(to_posix(self.pending + ".audio.raw"))
+        try:
+            self._check_video(mkv)
+            if self.audio:
+                raw.replace(to_posix(meta["audio"]))
+            mkv.replace(to_posix(meta["video"]))
+        finally:
+            mkv.unlink(missing_ok=True)
+            raw.unlink(missing_ok=True)
         path = Path(to_posix(self.base + ".json"))
         path.write_text(json.dumps(meta, indent=1))
-        mkv = Path(to_posix(self.base + ".mkv"))
-        if not mkv.exists() or mkv.stat().st_size == 0:
-            err = self.log.read_text(errors="replace").strip()[-600:] if self.log.exists() else ""
-            print("WARNING: no video frames were captured. gfxcapture only delivers a frame when the window redraws: a game "
-                  "that is paused, minimized or showing a static menu produces nothing (and ffmpeg can't react to 'q' until a "
-                  "frame arrives). Record while the game is actively rendering." + (f"\nffmpeg: {err}" if err else ""), file=sys.stderr)
         print("recorded", self.base + ".mkv", "(+ audio)" if self.audio else "")
         return meta
 
