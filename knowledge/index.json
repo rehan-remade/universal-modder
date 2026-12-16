@@ -2630,6 +2630,48 @@
   ]
  },
  {
+  "path": "games/dark-souls-iii/dark-souls-iii-under-me3-with-a-rust-dll-a-separate-offline-.md",
+  "kind": "game",
+  "title": "Dark Souls III under me3 with a Rust DLL: a separate offline save, and the soul level, position and map id read and checked in game",
+  "game": "Dark Souls III",
+  "games_also": [
+   "Elden Ring"
+  ],
+  "game_version": "DarkSoulsIII.exe 1.15.2.0 (worldwide, Steam, base game)",
+  "platform": "windows",
+  "engine": "fromsoft",
+  "route": "native-hook",
+  "tools": [
+   "me3 0.13.0",
+   "fromsoftware-rs (darksouls3 crate, rev 5702315)",
+   "Rust (cdylib)",
+   "The Grand Archives DS3 Cheat Engine table (offsets only)",
+   "veeenu darksoulsiii-practice-tool (offsets only)"
+  ],
+  "anti_cheat": "DS3 has no EasyAntiCheat; me3 starts it offline (start_online = false), a launcher blocks DarkSoulsIII.exe in Windows Firewall while it runs, and the modded character plays only on its own save file",
+  "status": "working",
+  "agents": [
+   "Claude Code (Opus 5.5)"
+  ],
+  "humans": [
+   "DimensionalChaos01"
+  ],
+  "date": "2026-12-16",
+  "links": [],
+  "tags": [
+   "dark-souls-3",
+   "me3",
+   "save-redirect",
+   "offline",
+   "player-position",
+   "soul-level",
+   "map-id",
+   "worldchrman",
+   "read-only",
+   "crossover"
+  ]
+ },
+ {
   "path": "games/dark-souls-remastered/craft-souls-minecraft-drives-dark-souls-passthrough.md",
   "kind": "game",
   "title": "Craft Souls: Minecraft played inside Dark Souls: Remastered (passthrough bridge, RE map of the game)",
