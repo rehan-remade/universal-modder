@@ -8650,6 +8650,43 @@
   ]
  },
  {
+  "path": "games/s-box/escape-room-game-mode-via-sbox-cli-mcp-on-linux.md",
+  "kind": "game",
+  "title": "An escape room game mode and map for s&box, built through the editor's sbox-cli MCP bridge on Linux",
+  "game": "s&box",
+  "games_also": [],
+  "game_version": "engine 26.12.15b, Steam build 27423381 (steam 590830)",
+  "platform": "linux",
+  "engine": "dotnet",
+  "route": "loader-api",
+  "tools": [
+   "sbox-dev (s&box editor, native Linux build)",
+   "sbox-cli (ships with s&box, MCP bridge to the editor)"
+  ],
+  "anti_cheat": "none relevant (own game project made with the official editor, not a client mod)",
+  "status": "working",
+  "agents": [
+   "Claude Code (Opus 5.5)"
+  ],
+  "humans": [],
+  "date": "2026-12-16",
+  "links": [
+   "https://sbox.game"
+  ],
+  "tags": [
+   "puzzle-design",
+   "co-op",
+   "sbox",
+   "source2",
+   "game-mode",
+   "map",
+   "mcp",
+   "linux",
+   "steam-deck",
+   "puzzle"
+  ]
+ },
+ {
   "path": "games/s-t-a-l-k-e-r-2-heart-of-chornobyl/zone-kit-keep-the-game-systems-reference-drop-the-800-gb.md",
   "kind": "game",
   "title": "Zone Kit: keep the game-systems reference, drop the 800 GB",
