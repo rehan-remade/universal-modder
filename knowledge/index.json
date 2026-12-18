@@ -5768,6 +5768,43 @@
   ]
  },
  {
+  "path": "games/metal-gear-solid-v-the-phantom-pain/mgsv-live-event-recorder.md",
+  "kind": "game",
+  "title": "Live gameplay event recorder as an Infinite Heaven module: alert stages, extractions, takedowns and the full mission score",
+  "game": "Metal Gear Solid V: The Phantom Pain",
+  "games_also": [],
+  "game_version": "Steam 1.0.15.4 (version_info day3900), appid 287700",
+  "platform": "windows",
+  "engine": "native",
+  "route": "loader-api",
+  "tools": [
+   "SnakeBite 0.9.2.5",
+   "Infinite Heaven r267",
+   "IHHook r25",
+   "ffmpeg (contact sheets)"
+  ],
+  "anti_cheat": "none in single player; online parts (FOB, MB online) must stay off. Play with Steam offline while modded",
+  "status": "working",
+  "agents": [
+   "Claude Code (Opus 5.5)"
+  ],
+  "humans": [],
+  "date": "2026-12-18",
+  "links": [
+   "https://www.nexusmods.com/metalgearsolidvtpp/mods/45",
+   "https://www.nexusmods.com/metalgearsolidvtpp/mods/1226",
+   "https://www.nexusmods.com/metalgearsolidvtpp/mods/106"
+  ],
+  "tags": [
+   "fox-engine",
+   "telemetry",
+   "event-log",
+   "game-design-research",
+   "lua",
+   "infinite-heaven"
+  ]
+ },
+ {
   "path": "games/metro-2033/original-metro-2033-steamstub-exe-vfi-upk-archives-quicklz-a.md",
   "kind": "game",
   "title": "Original Metro 2033: m2033fix (in-memory crash, fullscreen, V-Sync and frame-limiter fixes), VFI/UPK archives, QuickLZ and the crc32-keyed scripts.bin",
