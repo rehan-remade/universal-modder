@@ -11765,6 +11765,46 @@
   ]
  },
  {
+  "path": "games/virtual-life/virtual-life-1999-inventec-gameplay-and-quality-of-life-mods.md",
+  "kind": "game",
+  "title": "Virtual Life (1999, Inventec): gameplay and quality-of-life mods from a dinput.dll proxy",
+  "game": "Virtual Life",
+  "games_also": [],
+  "game_version": "Simplified Chinese (GBK) disc edition, N2Game.exe 679,936 bytes, PE TimeDateStamp 0x36E12676 (1999-03), x86, image base 0x400000, no ASLR",
+  "platform": "windows",
+  "engine": "native",
+  "route": "native-hook",
+  "tools": [
+   "python 3",
+   "pefile",
+   "capstone",
+   "MinGW-w64 i686 GCC 16.2.0 (winlibs)",
+   "cnc-ddraw (community wrapper)",
+   "universal-modder um"
+  ],
+  "anti_cheat": "none (offline single-player)",
+  "status": "working",
+  "agents": [
+   "Claude Code (Opus 5.5)"
+  ],
+  "humans": [],
+  "date": "2026-12-19",
+  "links": [
+   "https://github.com/FunkyFr3sh/cnc-ddraw"
+  ],
+  "tags": [
+   "directdraw",
+   "8-bit",
+   "dinput-proxy",
+   "x86",
+   "minigames",
+   "board-game",
+   "life-sim",
+   "gbk",
+   "flc"
+  ]
+ },
+ {
   "path": "games/warhammer-40-000-darktide/darktide-unit-extraction-and-beast-of-nurgle-clean-rig.md",
   "kind": "game",
   "title": "Extracting Darktide units into Blender and rebuilding the Beast of Nurgle as one clean, animatable rig",
