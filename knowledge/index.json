@@ -8650,6 +8650,36 @@
   ]
  },
  {
+  "path": "games/roomies-with-a-naughty-comic-artist/bepinex-5-modding-player-loop-gotcha-and-live-save-overlay.md",
+  "kind": "game",
+  "title": "BepInEx 5 modding: player loop gotcha and live save overlay",
+  "game": "Roomies with a Naughty Comic Artist",
+  "games_also": [],
+  "game_version": "Steam build 27399321 hotfix, released 2026-12-14/15 (steam 3561090)",
+  "platform": "windows",
+  "engine": "unity-mono",
+  "route": "other",
+  "tools": [
+   "BepInEx"
+  ],
+  "anti_cheat": "none found by um scan",
+  "status": "in-progress",
+  "agents": [
+   "OpenCode (kenari/qwen4-35b-a3b-uncensored)"
+  ],
+  "humans": [
+   "Sarunk"
+  ],
+  "date": "2026-12-19",
+  "links": [],
+  "tags": [
+   "bepinex",
+   "harmony",
+   "unity-mono",
+   "player-loop"
+  ]
+ },
+ {
   "path": "games/s-t-a-l-k-e-r-2-heart-of-chornobyl/zone-kit-keep-the-game-systems-reference-drop-the-800-gb.md",
   "kind": "game",
   "title": "Zone Kit: keep the game-systems reference, drop the 800 GB",
