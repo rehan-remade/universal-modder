@@ -90,6 +90,13 @@ No anti-cheat, single-player, so client patching is safe.
    Fix: read `Player.log` for Debug.Log, LogOutput.log for BepInEx and shader/engine errors.
 7. **Two game processes appear when a stuck Steam launch finally fires.** Cause: Steam "Launching..." retried
    while a direct launch already ran. Fix: kill by exact pid (`um win kill <pid>`), relaunch once.
+8. **Harmony applies zero patches and says nothing.** Cause: in this HarmonyX build the patch role comes from
+   the method NAME (`prefix`/`postfix`/...); a bare `[HarmonyPatch]` method named anything else is silently
+   skipped (`GetPatchedMethods()` empty, no error). Fix: name the method `Postfix` (or pass the role in the
+   attribute).
+9. **Load panel rows no-op on click.** Cause: manual slots are empty until saved; the Auto Save toggle and
+   page toggles make UI driving stateful. Fix: test path = mod-side key hooks (L loads autosave slot 10001
+   via `GameMain.Services.playerDataManager.LoadWithShowMessage` + `GameFlow.ChangeState(EnterFile)`).
 
 ## Assets
 
