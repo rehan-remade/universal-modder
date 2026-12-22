@@ -420,6 +420,7 @@ def open_pr(path: Path, yes: bool):
     if not root:
         die("run this inside a clone of the repo (or your fork)")
     repo = root.parent
+    path = path.resolve()  # git runs in repo, not in the directory the path is relative to
     meta, _ = parse(path)
     fails, _ = check_note(path, root)
     if fails:
