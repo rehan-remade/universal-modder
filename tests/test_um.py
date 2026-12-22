@@ -1310,6 +1310,40 @@ def test_pr_head_same_repo():
     assert kb.pr_head("kb/a-b", None) == "kb/a-b"
 
 
+def test_kb_pr_from_the_notes_folder(tmp_path, monkeypatch):
+    # git runs in the repo root, so a note path relative to another working directory must still be found
+    repo = tmp_path / "repo"
+    root = repo / "knowledge"
+    note = root / "games" / "x" / "n.md"
+    note.parent.mkdir(parents=True)
+    shutil.copy(REPO / "knowledge" / "TEMPLATE.md", root / "TEMPLATE.md")
+    note.write_text("---\nkind: game\ntitle: A note\ngame: X\nengine: unknown\nroute: other\nstatus: idea\n"
+                    "date: 2026-01-01\nagents: [a]\n---\n# A note\n\n## Setup\n\n## Route\n\n## Verification\n\n"
+                    "## Gotchas\n1. **Symptom.** a **Cause:** b **Fix:** c\n", encoding="utf-8")
+    for k, v in dict(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
+                     GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t").items():
+        monkeypatch.setenv(k, v)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
+    subprocess.run(["git", "init", "-q", "--bare", str(tmp_path / "fork.git")], check=True)
+    subprocess.run(["git", "-C", str(repo), "remote", "add", "fork", str(tmp_path / "fork.git")], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-q", "--allow-empty", "-m", "init"], check=True)
+
+    run, which = subprocess.run, shutil.which
+
+    def fake_gh(cmd, *a, **kw):
+        if cmd[0] == "gh":
+            return subprocess.CompletedProcess(cmd, 0, "false" if cmd[1] == "api" else "https://github.com/o/r/pull/1", "")
+        return run(cmd, *a, **kw)
+
+    monkeypatch.setattr(kb, "local_root", lambda: root)
+    monkeypatch.setattr(subprocess, "run", fake_gh)
+    monkeypatch.setattr(shutil, "which", lambda name: "gh" if name == "gh" else which(name))
+    monkeypatch.chdir(note.parent)
+    kb.open_pr(Path("n.md"), yes=True)
+    files = run(["git", "-C", str(repo), "show", "--name-only", "--format=", "HEAD"], capture_output=True, text=True).stdout
+    assert "knowledge/games/x/n.md" in files.split()
+
+
 # --------------------------------------------------------------------------- powershell
 
 def test_ps_exe_falls_back_to_full_path(tmp_path, monkeypatch):
