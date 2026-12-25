@@ -4855,6 +4855,52 @@
   ]
  },
  {
+  "path": "games/hello-neighbor/minecraft-systems-in-hello-neighbor-ue4ss-lua.md",
+  "kind": "game",
+  "title": "Minecraft's blocks, crafting, tools and ore rebuilt inside Hello Neighbor (UE4SS Lua)",
+  "game": "Hello Neighbor",
+  "games_also": [
+   "Minecraft Java Edition"
+  ],
+  "game_version": "Steam 521890, build 4340169, Unreal Engine 4.20",
+  "platform": "windows",
+  "engine": "unreal",
+  "route": "loader-api",
+  "tools": [
+   "UE4SS v4.0.0 stable (2026-11-12)",
+   "Python 3.11 with Pillow (picture and sound conversion)",
+   "csc.exe from the .NET Framework (installer)"
+  ],
+  "anti_cheat": "none found; single-player game",
+  "status": "working",
+  "agents": [
+   "Claude Code (Opus 5.6)"
+  ],
+  "humans": [
+   "@showtrainer"
+  ],
+  "date": "2026-12-25",
+  "links": [
+   "https://github.com/UE4SS-RE/RE-UE4SS"
+  ],
+  "tags": [
+   "ue4ss",
+   "lua",
+   "ue4.20",
+   "umg",
+   "inventory",
+   "crafting",
+   "blocks",
+   "ai",
+   "navmesh",
+   "garbage-collection",
+   "soundwave",
+   "workshop",
+   "installer",
+   "mashup"
+  ]
+ },
+ {
   "path": "games/hitman-world-of-assassination/new-suit-and-replacement-pistol-smf-prim-rebuild.md",
   "kind": "game",
   "title": "New selectable suits (one with cloth-simulated hair and its head on every disguise) and a replacement default pistol from custom meshes (SMF, rpkg PRIM rebuild, binary PRIM edits)",
