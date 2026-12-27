@@ -212,6 +212,13 @@ audio, both PowerShell with embedded C#.
   - Minecraft's colour + depth are depth-composited into GTA's frame.
   - Minecraft TNT, arrows and fireworks become GTA explosions and bullets, and Minecraft mobs fight the
     police.
+- **[examples/minecraft-lethal-company-passthrough](examples/minecraft-lethal-company-passthrough)**:
+  real Minecraft Java running beside Lethal Company (first slice).
+  - A BepInEx 5 plugin in Lethal Company sends the camera pose to a Fabric mod in Minecraft every frame
+    and composites Minecraft's frames back as an IMGUI overlay or an in-world, depth-tested HDRP quad.
+  - A Win32 named shared-memory mapping carries the frames; the quad's HDRP exposure is calibrated per
+    scene (`_UnlitColor` 0.75 in the ship) and the pose conversion is checked with a gold-block landmark
+    oracle.
 
 Each has a field note with every non-obvious lesson: [knowledge/INDEX.md](knowledge/INDEX.md).
 
