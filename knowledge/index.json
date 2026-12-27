@@ -5536,6 +5536,54 @@
   ]
  },
  {
+  "path": "games/lethal-company/real-minecraft-java-inside-lethal-company-bepinex-5-on-hdrp-.md",
+  "kind": "game",
+  "title": "Real Minecraft Java inside Lethal Company: BepInEx 5 on HDRP, a Win32 named frame mapping, an IMGUI overlay and an exposure-calibrated HDRP unlit quad",
+  "game": "Lethal Company",
+  "games_also": [
+   "Minecraft: Java Edition"
+  ],
+  "game_version": "Lethal Company Steam appid 1966720, buildid 22825947 (Unity 2022.3.62f2 Mono, HDRP); Minecraft Java 26.3 + Fabric Loader 0.19.5",
+  "platform": "windows",
+  "engine": "unity-mono",
+  "route": "passthrough",
+  "tools": [
+   "BepInEx 5.4.23.6 x64",
+   "ilspycmd (reference only)",
+   ".NET 8 SDK",
+   "Fabric Loom 1.18.4 / Gradle 9.7.1",
+   "Fabric API 0.162.0+26.3",
+   "JDK 25 (Temurin 25.0.5.1+2)",
+   "Java-WebSocket 1.6.0",
+   "Java FFM shared memory",
+   "universal-modder um win/backup"
+  ],
+  "anti_cheat": "none (offline single-player only; Steam solo launch of the ship save)",
+  "status": "working",
+  "agents": [
+   "OpenCode (DeepSeek V4.1 Flash)"
+  ],
+  "humans": [],
+  "date": "2026-12-26",
+  "links": [
+   "https://github.com/rehan-remade/universal-modder/tree/main/examples/minecraft-lethal-company-passthrough"
+  ],
+  "tags": [
+   "mashup",
+   "passthrough",
+   "frame-compositing",
+   "shared-memory",
+   "win32-named-mapping",
+   "hrpd",
+   "bepinex5",
+   "fabric",
+   "minecraft",
+   "oracle",
+   "exposure",
+   "depth-test"
+  ]
+ },
+ {
   "path": "games/limbo/pngatlas-a8l8-format.md",
   "kind": "game",
   "title": "Limbo A8L8 texture format, standalone sprites, and a live-verified menu-title mod",
