@@ -501,14 +501,13 @@ def _kv(pairs: list[str]) -> dict:
     """key=value (string) and key:=json (number/bool/list/object); value '@file' uploads a local file."""
     out = {}
     for p in pairs or []:
-        if ":=" in p:
-            k, v = p.split(":=", 1)
-            out[k] = json.loads(v)
-        elif "=" in p:
-            k, v = p.split("=", 1)
-            out[k] = v
-        else:
+        k, eq, v = p.partition("=")
+        if not eq:
             die(f"bad argument {p!r}: use key=value or key:=json")
+        if k.endswith(":"):
+            out[k[:-1]] = json.loads(v)
+        else:
+            out[k] = v
     return out
 
 
