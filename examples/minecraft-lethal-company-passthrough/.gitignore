@@ -1,0 +1,29 @@
+# --- third-party downloads and probes (never committed) ---
+/tools-external/
+
+# --- guest (Fabric / Gradle / Loom) ---
+/mc/.gradle/
+/mc/build/
+/mc/run/
+/mc/.loom/
+/mc/remappedSrc/
+
+# --- host (.NET) ---
+/host/bin/
+/host/obj/
+host/.vs/
+*.user
+
+# --- binaries and dev-bridge scratch (rebuild / recreate, never commit) ---
+*.dll
+*.pdb
+*.exe
+dev.enabled
+dev_commands.txt
+dev_log.txt
+shots/
+
+# --- tooling / OS noise ---
+.vscode/
+Thumbs.db
+desktop.ini

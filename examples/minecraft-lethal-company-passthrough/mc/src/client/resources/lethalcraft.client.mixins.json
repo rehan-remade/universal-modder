@@ -1,0 +1,7 @@
+{
+	"required": true,
+	"package": "dev.lethalcraft.client.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": ["CameraMixin", "GameRendererMixin"],
+	"injectors": { "defaultRequire": 1 }
+}

@@ -1,0 +1,32 @@
+{
+	"schemaVersion": 1,
+	"id": "lethalcraft",
+	"version": "${version}",
+	"name": "LethalCraft",
+	"description": "Minecraft Java 26.3 as the guest of Lethal Company: the host's camera drives Minecraft's camera and Minecraft's rendered frame is handed back through Windows shared memory to be composited into the host's world.",
+	"authors": [
+		"LethalCraft"
+	],
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"dev.lethalcraft.LethalCraft"
+		],
+		"client": [
+			"dev.lethalcraft.client.LethalCraftClient"
+		]
+	},
+	"mixins": [
+		{
+			"config": "lethalcraft.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.19.5",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
