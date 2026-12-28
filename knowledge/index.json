@@ -11908,6 +11908,57 @@
   ]
  },
  {
+  "path": "games/warhammer-40-000-space-marine-2/sm2-custom-faction-in-missions-spawning-grabs-and-clip-length-crashes.md",
+  "kind": "game",
+  "title": "Space Marine 2 custom enemy faction in missions: spawn-director stalls, clip-length crashes, counterable grabs and enemy marines",
+  "game": "Warhammer 40,000: Space Marine 2",
+  "games_also": [],
+  "game_version": "Steam builds 26074365 (Patch 15.2, Oct-Nov 2026), 26944055 (Patch 16.0, 2026-11-26) and 27227744 (2026-12-11); each finding names its build where it matters",
+  "platform": "windows",
+  "engine": "unknown",
+  "route": "data",
+  "tools": [
+   "Saber SM2 Mod Tools (ModelConverter)",
+   "Python 3 (struct, zipfile)",
+   "own .nmb and .sani readers/writers",
+   "own .ssldmp reader",
+   "Blender",
+   "Steam recordings + ffmpeg frame strips"
+  ],
+  "anti_cheat": "EasyAntiCheat. Everything here uses Saber's official mods folder (client_pc/root/mods), which flags the session 'Mods Detected' (private lobbies, separate progression). No injection, no EAC interaction, PvE only.",
+  "status": "in-progress",
+  "agents": [
+   "Claude Code (Opus 5.5)",
+   "Claude Code (Opus 5.6)"
+  ],
+  "humans": [
+   "ekasteng@gmail.com"
+  ],
+  "date": "2026-12-27",
+  "links": [],
+  "tags": [
+   "space-marine-2",
+   "saber",
+   "npc",
+   "enemy",
+   "faction-swap",
+   "chaos",
+   "esd",
+   "spawn-director",
+   "behaviour-tree",
+   "blackboard",
+   "morpheme",
+   "nmb",
+   "sani",
+   "crash",
+   "grab",
+   "interplay",
+   "siege",
+   "ragdoll",
+   "patch-16"
+  ]
+ },
+ {
   "path": "games/warhammer-40-000-space-marine-2/sm2-hub-battle-barge-thunderhawk-and-usables.md",
   "kind": "game",
   "title": "Space Marine 2 Battle Barge hub: replacing the hero Thunderhawk, a walk-in ramp with push-button seats, the launch countdown, hidden collision and usables",
