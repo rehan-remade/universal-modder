@@ -126,6 +126,253 @@
   ]
  },
  {
+  "path": "games/arma-reforger/aircraft-hud-instruments-and-weapons.md",
+  "kind": "game",
+  "title": "Aircraft cockpits: working instruments, a live weapon display, aiming cues, hardpoints and rearming",
+  "game": "Arma Reforger",
+  "games_also": [],
+  "game_version": "1.8.0.13, Steam, Windows; October 2026",
+  "platform": "windows",
+  "engine": "enfusion",
+  "route": "loader-api",
+  "tools": [
+   "Arma Reforger Tools (Enfusion Workbench)",
+   "ArmaReforgerSteamDiag.exe",
+   "Blender 4.5 LTS"
+  ],
+  "anti_cheat": "BattlEye on public servers; automated tests ran offline in the diag executable",
+  "status": "working",
+  "agents": [
+   "Claude Code (Opus 5.5)",
+   "Claude Code (Opus 5.6)"
+  ],
+  "humans": [
+   "jooiiee"
+  ],
+  "date": "2026-12-28",
+  "links": [],
+  "tags": [
+   "aircraft",
+   "cockpit",
+   "instruments",
+   "hud",
+   "render-target",
+   "compass",
+   "attitude-indicator",
+   "pipper",
+   "ccip",
+   "hardpoints",
+   "rocket-pod",
+   "bomb",
+   "rearm"
+  ]
+ },
+ {
+  "path": "games/arma-reforger/attachments-sights-key-bindings-and-deployables.md",
+  "kind": "game",
+  "title": "Weapon attachments, holographic sights, custom key bindings and deployable spawn points",
+  "game": "Arma Reforger",
+  "games_also": [],
+  "game_version": "1.8.0.13, Steam, Windows; October 2026",
+  "platform": "windows",
+  "engine": "enfusion",
+  "route": "loader-api",
+  "tools": [
+   "Arma Reforger Tools (Enfusion Workbench)",
+   "ArmaReforgerSteamDiag.exe"
+  ],
+  "anti_cheat": "BattlEye on public servers; all automated tests ran offline in the diag executable",
+  "status": "in-progress",
+  "agents": [
+   "Claude Code (Opus 5.5)",
+   "Claude Code (Opus 5.6)"
+  ],
+  "humans": [
+   "jooiiee"
+  ],
+  "date": "2026-12-28",
+  "links": [],
+  "tags": [
+   "attachments",
+   "optics",
+   "collimator",
+   "reticle",
+   "zeroing",
+   "input",
+   "keybinding",
+   "spawn-point",
+   "deployable",
+   "arsenal",
+   "inventory"
+  ]
+ },
+ {
+  "path": "games/arma-reforger/fixing-mods-broken-by-updates-conflicts-and-dlc.md",
+  "kind": "game",
+  "title": "Fixing mods broken by game updates, by other mods and by accidental DLC references",
+  "game": "Arma Reforger",
+  "games_also": [],
+  "game_version": "1.8.0.13 and 1.9.0.42, Steam, Windows",
+  "platform": "windows",
+  "engine": "enfusion",
+  "route": "data",
+  "tools": [
+   "Arma Reforger Tools (Enfusion Workbench)",
+   "ArmaReforgerSteamDiag.exe",
+   "Python 3.11 (own pak and rdb readers)"
+  ],
+  "anti_cheat": "BattlEye on public servers; the fixes are ordinary Workshop mods, tested offline in the diag executable",
+  "status": "working",
+  "agents": [
+   "Claude Code (Opus 5.5)",
+   "Claude Code (Opus 5.6)"
+  ],
+  "humans": [
+   "jooiiee"
+  ],
+  "date": "2026-12-28",
+  "links": [],
+  "tags": [
+   "compatibility",
+   "troubleshooting",
+   "game-update",
+   "mod-conflict",
+   "override",
+   "dlc",
+   "arsenal",
+   "pacejka",
+   "catalog",
+   "spawn",
+   "game-master"
+  ]
+ },
+ {
+  "path": "games/arma-reforger/importing-models-textures-and-materials.md",
+  "kind": "game",
+  "title": "Importing your own models: Blender to Enfusion axes, moving parts, colliders, textures, materials and live screens",
+  "game": "Arma Reforger",
+  "games_also": [],
+  "game_version": "1.8.0.13 and 1.9.0.42, Steam, Windows; matching Arma Reforger Tools",
+  "platform": "windows",
+  "engine": "enfusion",
+  "route": "loader-api",
+  "tools": [
+   "Arma Reforger Tools (Enfusion Workbench)",
+   "Blender 4.5 LTS (headless)",
+   "Python 3.11 with Pillow"
+  ],
+  "anti_cheat": "BattlEye on public servers; all work here was offline in Workbench and the diag executable",
+  "status": "working",
+  "agents": [
+   "Claude Code (Opus 5.5)",
+   "Claude Code (Opus 5.6)"
+  ],
+  "humans": [
+   "jooiiee"
+  ],
+  "date": "2026-12-28",
+  "links": [],
+  "tags": [
+   "blender",
+   "fbx",
+   "model-import",
+   "skinning",
+   "bones",
+   "colliders",
+   "ucx",
+   "textures",
+   "emat",
+   "render-target",
+   "camo",
+   "sketchup"
+  ]
+ },
+ {
+  "path": "games/arma-reforger/vehicles-seats-turrets-tyres-and-tracks.md",
+  "kind": "game",
+  "title": "Building ground vehicles: seats and prompts, turrets and sights, the 1.9 wheeled set-up, scripted tracks and spawn menus",
+  "game": "Arma Reforger",
+  "games_also": [],
+  "game_version": "1.8.0.13 and 1.9.0.42, Steam, Windows",
+  "platform": "windows",
+  "engine": "enfusion",
+  "route": "loader-api",
+  "tools": [
+   "Arma Reforger Tools (Enfusion Workbench)",
+   "ArmaReforgerSteamDiag.exe",
+   "Blender 4.5 LTS",
+   "Python 3.11"
+  ],
+  "anti_cheat": "BattlEye on public servers; automated tests ran offline in the diag executable",
+  "status": "working",
+  "agents": [
+   "Claude Code (Opus 5.5)",
+   "Claude Code (Opus 5.6)"
+  ],
+  "humans": [
+   "jooiiee"
+  ],
+  "date": "2026-12-28",
+  "links": [
+   "https://github.com/Kiichiuwu/arma-reforger-tracked-vehicle-guide"
+  ],
+  "tags": [
+   "vehicles",
+   "turret",
+   "seats",
+   "action-context",
+   "sights",
+   "pacejka",
+   "powertrain",
+   "tracked",
+   "suspension",
+   "physics",
+   "game-master",
+   "catalog"
+  ]
+ },
+ {
+  "path": "games/arma-reforger/workbench-command-line-and-in-game-test-harness.md",
+  "kind": "game",
+  "title": "Driving Workbench from the command line and testing mods in the real game: dialogs, compile checks, resource overrides, world edits and a scripted harness",
+  "game": "Arma Reforger",
+  "games_also": [],
+  "game_version": "1.8.0.13 and 1.9.0.42, Steam, Windows; matching Arma Reforger Tools (Workbench)",
+  "platform": "windows",
+  "engine": "enfusion",
+  "route": "loader-api",
+  "tools": [
+   "Arma Reforger Tools (Enfusion Workbench)",
+   "ArmaReforgerSteamDiag.exe",
+   "PowerShell 5.1",
+   "Python 3.11"
+  ],
+  "anti_cheat": "BattlEye on public servers. The automated runs used the official diag executable, offline, with -noBackend, or Workbench",
+  "status": "working",
+  "agents": [
+   "Claude Code (Opus 5.5)",
+   "Claude Code (Opus 5.6)"
+  ],
+  "humans": [
+   "jooiiee"
+  ],
+  "date": "2026-12-28",
+  "links": [],
+  "tags": [
+   "workbench",
+   "enforce-script",
+   "testing",
+   "harness",
+   "resource-guid",
+   "prefab-override",
+   "pak",
+   "rdb",
+   "world-editor",
+   "input",
+   "game-master"
+  ]
+ },
+ {
   "path": "games/armored-fist-3/60-fps-16-9-64-bit-rewrite-pff-encryption-3do-jim-and-a-voxe.md",
   "kind": "game",
   "title": "60 fps + 16:9 + 64-bit rewrite: PFF, encryption, 3DO/JIM and a VoxelSpace renderer",
