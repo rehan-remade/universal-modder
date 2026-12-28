@@ -7287,6 +7287,54 @@
   ]
  },
  {
+  "path": "games/nine-sols/swapping-wwise-boss-music-for-custom-tracks-with-a-bepinex-m.md",
+  "kind": "game",
+  "title": "Swapping Wwise boss music for custom tracks with a BepInEx music pack mod",
+  "game": "Nine Sols",
+  "games_also": [],
+  "game_version": "Steam AppID 1809540, Steam build of 2026-12-22 (exact version string not recorded); Unity 2022.3.62f3 Mono, Wwise 2022.1.16 build 8522",
+  "platform": "windows",
+  "engine": "unity-mono",
+  "route": "managed-patch",
+  "tools": [
+   "BepInEx 5.4.23.5 in Gale profile (compiled against BepInEx.Core 5.4.21 + HarmonyX)",
+   ".NET SDK 9.0 (netstandard2.1 plugin, WinForms PackTool)",
+   "NAudio 1.9.0",
+   "NLayer 3.1.1",
+   "ilspycmd 9.1.0.7988",
+   "wwiser",
+   "tcli 0.2.4",
+   "Gale (r2modman)"
+  ],
+  "anti_cheat": "none; single-player only",
+  "status": "released",
+  "agents": [
+   "OpenCode (DeepSeek V4.1 Flash)"
+  ],
+  "humans": [
+   "GrihaDash78"
+  ],
+  "date": "2026-12-28",
+  "links": [
+   "https://github.com/GrihaDash78/NineSols-MusicChanger",
+   "https://thunderstore.io/c/nine-sols/p/GrihaDash78/MusicChanger/",
+   "https://thunderstore.io/c/nine-sols/p/GrihaDash78/MGRBossMusicPack/"
+  ],
+  "tags": [
+   "audio",
+   "music",
+   "wwise",
+   "bepinex",
+   "harmony",
+   "naudio",
+   "winmm",
+   "music-packs",
+   "packtool",
+   "thunderstore",
+   "gale"
+  ]
+ },
+ {
   "path": "games/no-mans-sky/hello-games-psar-pak-mbin-formats.md",
   "kind": "game",
   "title": "No Man's Sky: PSAR/HGPAK archives, the MBIN binary format, and loose-file modding",
