@@ -69,7 +69,7 @@ boss music, a voiced line.
 
 | Asset | Command | Default endpoint |
 |---|---|---|
-| Sprite / icon, transparent background | `um fal sprite "<subject, view, style>" --name x` | `openai/gpt-image-2` (`background=transparent`) |
+| Sprite / icon, transparent background | `um fal sprite "<subject, view, style>" --name x` | `openai/gpt-image-2` (`background=opaque`) → `fal-ai/birefnet/v2` |
 | Concept art, key art, backgrounds | `um fal image "<prompt>" --aspect 16:9` | `fal-ai/nano-banana-2` |
 | Consistent variants, extra frames, recolors, same character new pose | `um fal edit "<change>" --ref base.png` | `fal-ai/nano-banana-2/edit` |
 | Background removal | `um fal rmbg in.png` | `fal-ai/birefnet/v2` |
