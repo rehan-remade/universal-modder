@@ -52,7 +52,7 @@ OPENAPI = "https://fal.ai/api/openapi/queue/openapi.json"
 # Defaults per recipe (checked against the fal catalog 2026-09; override any with --model).
 MODELS = {
     "image": "fal-ai/nano-banana-2",
-    "sprite": "openai/gpt-image-2",              # supports background=transparent
+    "sprite": "openai/gpt-image-2",              # background=opaque + rmbg cutout (fal rejects transparent)
     "edit": "fal-ai/nano-banana-2/edit",
     "rmbg": "fal-ai/birefnet/v2",
     "pixelate": "fal-ai/image2pixel",
@@ -554,11 +554,17 @@ def cmd(args):
         prompt = f"{args.prompt}. {SPRITE_STYLE}"
         ep = model or MODELS["sprite"]
         if ep.startswith("openai/gpt-image"):
-            inp = dict(prompt=prompt, background="transparent", quality=args.quality, image_size=args.size, num_images=args.n, output_format="png")
+            # fal rejects background="transparent" on openai/gpt-image-2 (HTTP 422),
+            # so default it to opaque on plain white and cut it out with rmbg.
+            default_bg = "opaque" if ep == "openai/gpt-image-2" else "transparent"
+            bg = extra.get("background", default_bg)
+            sprite_prompt = prompt if bg == "transparent" else prompt + ", on a plain flat white background"
+            inp = dict(prompt=sprite_prompt, background=default_bg, quality=args.quality, image_size=args.size, num_images=args.n, output_format="png")
         else:
             inp = dict(prompt=prompt + ", on a plain flat white background", num_images=args.n)
-        res = generate(ep, {**inp, **extra}, out, _name(args, args.prompt))
-        if not ep.startswith("openai/gpt-image"):
+        merged = {**inp, **extra}
+        res = generate(ep, merged, out, _name(args, args.prompt))
+        if merged.get("background") != "transparent":
             for f in res["files"]:
                 generate(MODELS["rmbg"], dict(image_url=f, output_format="png"), out, Path(f).stem + "_cut")
     elif r == "edit":
